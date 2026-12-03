@@ -1,0 +1,3437 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>NEON AQUA TETRIS — NEON ARCADE</title>
+<link rel="stylesheet" href="common.css">
+<script src="auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="leaderboard.js"></script>
+<script src="leaderboard-ui.js"></script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05060f">
+<style>
+  :root {
+    --bg-top: #0b0d1f;
+    --bg-bot: #05060f;
+    --cyan: #00f0ff;
+    --cyan-soft: #26d9f2;
+    --magenta: #ff00d4;
+    --magenta-soft: #ff2bd6;
+    --purple: #a855ff;
+    --yellow: #ffe94d;
+    --green: #00ff88;
+    --red: #ff3355;
+    --text: #e6f7ff;
+    --text-dim: #8fa8cc;
+    --panel: rgba(13, 17, 40, 0.85);
+    --panel-strong: rgba(10, 14, 34, 0.93);
+    --border-cyan: rgba(0, 240, 255, 0.35);
+    --border-purple: rgba(168, 85, 255, 0.38);
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    touch-action: none;
+    overscroll-behavior: none;
+    background: radial-gradient(ellipse at top, #0b0d1f, #05060f 75%);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  }
+
+  /* Фоновый океан со спецэффектами */
+  #bgCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .app-shell {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 6px) env(safe-area-inset-bottom, 4px) env(safe-area-inset-left, 6px);
+  }
+
+  /* ===== Шапка платформы ===== */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 14px;
+    background: rgba(10, 14, 34, 0.86);
+    border-bottom: 1px solid rgba(0, 240, 255, 0.25);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55), 0 0 18px rgba(0, 240, 255, 0.08);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-size: clamp(14px, 2vw, 20px);
+    font-weight: 900;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, #00f0ff 0%, #4dee8a 45%, #ff2bd6 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 14px rgba(0, 240, 255, 0.35);
+    white-space: nowrap;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: clamp(10px, 1.2vw, 12px);
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: var(--text);
+    background: rgba(13, 17, 40, 0.85);
+    border: 1px solid rgba(0, 240, 255, 0.32);
+    cursor: pointer;
+    transition: transform 0.14s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .chip:hover {
+    transform: translateY(-1px);
+    border-color: var(--cyan);
+    box-shadow: 0 0 15px rgba(0, 240, 255, 0.35);
+  }
+
+  .chip:active {
+    transform: translateY(1px);
+  }
+
+  .chip.lb {
+    border-color: rgba(255, 233, 77, 0.5);
+    color: var(--yellow);
+    text-shadow: 0 0 8px rgba(255, 233, 77, 0.45);
+  }
+
+  .chip.user {
+    border-color: rgba(168, 85, 255, 0.5);
+    color: #ebd9ff;
+    cursor: default;
+    max-width: 135px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chip.menu {
+    border-color: rgba(255, 0, 212, 0.48);
+    color: #ffb8f3;
+  }
+
+  .chip.icon-chip {
+    padding: 5px 9px;
+    font-size: 13px;
+  }
+
+  .chip.muted {
+    border-color: rgba(255, 51, 85, 0.55);
+    color: var(--red);
+  }
+
+  /* ===== Двухстрочный верхний UI с крупными жирными цифрами ===== */
+  .top-hud {
+    width: min(980px, 98%);
+    margin: 5px auto 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .hud-row {
+    display: grid;
+    gap: 6px;
+  }
+
+  .hud-row-1 {
+    grid-template-columns: 1.2fr 1fr 1.15fr;
+  }
+
+  .hud-row-2 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .hud-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 12px;
+    background: var(--panel);
+    border: 1px solid rgba(0, 240, 255, 0.28);
+    border-radius: 10px;
+    box-shadow: 0 0 15px rgba(0, 240, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .hud-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+  }
+
+  .hud-card.accent-yellow { border-color: rgba(255, 233, 77, 0.34); }
+  .hud-card.accent-yellow::before { background: var(--yellow); box-shadow: 0 0 10px var(--yellow); }
+
+  .hud-card.accent-green { border-color: rgba(0, 255, 136, 0.32); }
+  .hud-card.accent-green::before { background: var(--green); box-shadow: 0 0 10px var(--green); }
+
+  .hud-card.accent-magenta { border-color: rgba(255, 0, 212, 0.34); }
+  .hud-card.accent-magenta::before { background: var(--magenta); box-shadow: 0 0 10px var(--magenta); }
+
+  .hud-card.accent-purple { border-color: rgba(168, 85, 255, 0.36); }
+  .hud-card.accent-purple::before { background: var(--purple); box-shadow: 0 0 10px var(--purple); }
+
+  .hud-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .hud-label {
+    font-size: clamp(9px, 1.05vw, 11px);
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .hud-sub {
+    font-size: 9px;
+    font-weight: 700;
+    color: rgba(255, 233, 77, 0.8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 110px;
+  }
+
+  .hud-num {
+    font-size: clamp(16px, 2.25vh, 25px);
+    font-weight: 900;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.5px;
+    color: var(--cyan);
+    text-shadow: 0 0 10px rgba(0, 240, 255, 0.65);
+    transition: transform 0.15s ease;
+  }
+
+  .hud-row-2 .hud-num {
+    font-size: clamp(14px, 1.95vh, 21px);
+  }
+
+  .hud-num.yellow {
+    color: var(--yellow);
+    text-shadow: 0 0 10px rgba(255, 233, 77, 0.65);
+  }
+
+  .hud-num.green {
+    color: var(--green);
+    text-shadow: 0 0 10px rgba(0, 255, 136, 0.6);
+  }
+
+  .hud-num.magenta {
+    color: var(--magenta-soft);
+    text-shadow: 0 0 10px rgba(255, 43, 214, 0.65);
+  }
+
+  .hud-num.purple {
+    color: #c78dff;
+    text-shadow: 0 0 10px rgba(168, 85, 255, 0.65);
+  }
+
+  .hud-num.pulse {
+    transform: scale(1.16);
+  }
+
+  /* ===== Основная игровая сцена ===== */
+  .stage-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 2px 10px 4px;
+    position: relative;
+  }
+
+  .side-col {
+    width: 168px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .glass-box {
+    background: var(--panel);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.1), inset 0 0 20px rgba(0, 240, 255, 0.04);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .box-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    text-shadow: 0 0 8px rgba(0, 240, 255, 0.5);
+    margin-bottom: 6px;
+  }
+
+  .box-title span.key-hint {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(0, 240, 255, 0.14);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    color: #d6fbff;
+  }
+
+  .mini-canvas-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 30%, rgba(0, 240, 255, 0.1), rgba(5, 8, 22, 0.85));
+    border: 1px solid rgba(0, 240, 255, 0.2);
+    border-radius: 10px;
+    padding: 4px;
+    cursor: pointer;
+  }
+
+  /* Шкала Гидро-Залпа */
+  .surge-meter-track {
+    width: 100%;
+    height: 12px;
+    background: rgba(6, 10, 26, 0.9);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 6px 0 8px;
+  }
+
+  .surge-meter-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #00f0ff, #00ff88, #ffe94d);
+    box-shadow: 0 0 12px rgba(0, 255, 136, 0.75);
+    transition: width 0.2s ease;
+  }
+
+  .surge-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+
+  .surge-pct {
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--green);
+    text-shadow: 0 0 8px rgba(0, 255, 136, 0.6);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .surge-btn {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    background: rgba(0, 240, 255, 0.1);
+    color: #9ec0d8;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  .surge-btn.ready {
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.32), rgba(0, 255, 136, 0.32));
+    border-color: var(--green);
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(0, 255, 136, 0.55);
+    animation: readyPulse 1.1s infinite alternate;
+  }
+
+  @keyframes readyPulse {
+    from { transform: scale(1); box-shadow: 0 0 12px rgba(0, 255, 136, 0.45); }
+    to   { transform: scale(1.03); box-shadow: 0 0 22px rgba(0, 240, 255, 0.85); }
+  }
+
+  .legend-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 11px;
+    color: #cde8ff;
+    line-height: 1.3;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 7px;
+    background: rgba(5, 10, 26, 0.55);
+    border: 1px solid rgba(168, 85, 255, 0.18);
+  }
+
+  .legend-item strong {
+    font-weight: 900;
+    color: var(--yellow);
+    white-space: nowrap;
+  }
+
+  /* ===== Центральный резервуар (игровое поле) ===== */
+  .tank-shell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(0, 240, 255, 0.18), rgba(168, 85, 255, 0.16), rgba(255, 0, 212, 0.2));
+    box-shadow:
+      0 0 28px rgba(0, 240, 255, 0.25),
+      0 0 60px rgba(168, 85, 255, 0.15),
+      inset 0 0 18px rgba(0, 240, 255, 0.25);
+    border: 1px solid rgba(0, 240, 255, 0.55);
+  }
+
+  /* Боковые гидро-турели */
+  .tank-shell::before,
+  .tank-shell::after {
+    content: '';
+    position: absolute;
+    top: 18%;
+    bottom: 18%;
+    width: 4px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, var(--cyan), var(--magenta), var(--cyan));
+    box-shadow: 0 0 12px var(--cyan);
+    pointer-events: none;
+  }
+  .tank-shell::before { left: -3px; }
+  .tank-shell::after  { right: -3px; }
+
+  #gameCanvas {
+    display: block;
+    border-radius: 11px;
+    background: rgba(5, 9, 24, 0.86);
+  }
+
+  /* Всплывающий баннер рубежей и рекордов */
+  .event-banner {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%) scale(0.88);
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: clamp(11px, 1.5vw, 14px);
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 6;
+    transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.2, 1.3, 0.4, 1);
+    background: rgba(13, 17, 40, 0.92);
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.55);
+    text-shadow: 0 0 8px currentColor;
+  }
+
+  .event-banner.show {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+
+  .event-banner.gold {
+    border-color: var(--yellow);
+    color: var(--yellow);
+    box-shadow: 0 0 26px rgba(255, 233, 77, 0.7);
+  }
+
+  .event-banner.magenta {
+    border-color: var(--magenta-soft);
+    color: #ff8ef0;
+    box-shadow: 0 0 24px rgba(255, 43, 214, 0.65);
+  }
+
+  /* Узкая мобильная боковая колонка (скрыта на ПК) */
+  .mobile-mini-rail {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    width: 68px;
+    flex-shrink: 0;
+  }
+
+  .mobile-mini-box {
+    background: var(--panel);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    border-radius: 10px;
+    padding: 4px;
+    text-align: center;
+  }
+
+  .mobile-mini-label {
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--cyan);
+    letter-spacing: 0.6px;
+    margin-bottom: 2px;
+  }
+
+  /* Нижний блок кнопок для смартфонов */
+  .mobile-pad {
+    display: none;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    width: min(500px, 98%);
+    margin: 0 auto 4px;
+    padding: 2px 4px;
+    flex-shrink: 0;
+  }
+
+  .m-btn {
+    padding: 10px 4px;
+    border-radius: 11px;
+    background: rgba(13, 17, 40, 0.88);
+    border: 1px solid rgba(0, 240, 255, 0.38);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 900;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.12);
+    cursor: pointer;
+  }
+
+  .m-btn span {
+    font-size: 8px;
+    letter-spacing: 0.5px;
+    color: var(--text-dim);
+  }
+
+  .m-btn.drop-btn {
+    border-color: rgba(255, 0, 212, 0.55);
+    color: #ff99ee;
+    background: rgba(255, 0, 212, 0.13);
+  }
+
+  .m-btn:active {
+    transform: scale(0.94);
+    background: rgba(0, 240, 255, 0.22);
+  }
+
+  /* ===== Оверлеи (Заставка, Пауза, Конец игры) ===== */
+  .overlay-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: radial-gradient(circle at 50% 35%, rgba(11, 18, 44, 0.82), rgba(5, 6, 15, 0.94));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .overlay-card {
+    position: relative;
+    width: min(540px, 96vw);
+    max-height: 92dvh;
+    overflow-y: auto;
+    padding: clamp(18px, 3vh, 28px) clamp(18px, 3.5vw, 32px);
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(16, 22, 52, 0.95), rgba(9, 12, 30, 0.96));
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    box-shadow:
+      0 24px 70px rgba(0, 0, 0, 0.85),
+      0 0 35px rgba(0, 240, 255, 0.22),
+      inset 0 0 28px rgba(168, 85, 255, 0.1);
+    text-align: center;
+  }
+
+  .splash-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    background: rgba(0, 240, 255, 0.12);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    margin-bottom: 8px;
+  }
+
+  .splash-title {
+    font-size: clamp(24px, 4.5vw, 38px);
+    font-weight: 900;
+    letter-spacing: 3px;
+    line-height: 1.08;
+    background: linear-gradient(90deg, #00f0ff 0%, #ffffff 35%, #4dee8a 65%, #ff2bd6 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 14px rgba(0, 240, 255, 0.4));
+    margin-bottom: 6px;
+  }
+
+  .splash-sub {
+    font-size: clamp(12px, 1.6vw, 14px);
+    color: #b7d7f7;
+    margin-bottom: 12px;
+  }
+
+  .splash-preview-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 6px auto 14px;
+  }
+
+  #splashCanvas {
+    border-radius: 14px;
+    background: radial-gradient(circle at 50% 40%, rgba(0, 240, 255, 0.14), rgba(6, 10, 26, 0.85));
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    box-shadow: 0 0 22px rgba(0, 240, 255, 0.18);
+  }
+
+  .howto-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    text-align: left;
+    margin-bottom: 14px;
+  }
+
+  .howto-box {
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: rgba(8, 13, 33, 0.82);
+    border: 1px solid rgba(168, 85, 255, 0.28);
+    font-size: 11.5px;
+    line-height: 1.42;
+    color: #d9eeff;
+  }
+
+  .howto-box.full {
+    grid-column: 1 / -1;
+    border-color: rgba(0, 255, 136, 0.32);
+  }
+
+  .howto-head {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 3px;
+  }
+
+  .howto-box.full .howto-head {
+    color: var(--green);
+  }
+
+  .play-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 300px;
+    padding: 14px 28px;
+    border-radius: 999px;
+    border: 1px solid #80f8ff;
+    background: linear-gradient(90deg, #00d8ff 0%, #00ff9d 50%, #ff2bd6 100%);
+    color: #04101f;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 0 25px rgba(0, 240, 255, 0.6), 0 0 45px rgba(255, 0, 212, 0.35);
+    transition: transform 0.16s ease, box-shadow 0.2s ease;
+  }
+
+  .play-btn:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 0 34px rgba(0, 240, 255, 0.85), 0 0 55px rgba(255, 0, 212, 0.55);
+  }
+
+  .play-btn:active {
+    transform: translateY(1px) scale(0.99);
+  }
+
+  .secondary-btn {
+    padding: 11px 20px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 240, 255, 0.42);
+    background: rgba(0, 240, 255, 0.12);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+
+  .secondary-btn:hover {
+    border-color: var(--cyan);
+    background: rgba(0, 240, 255, 0.22);
+    box-shadow: 0 0 15px rgba(0, 240, 255, 0.35);
+  }
+
+  .over-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin: 14px 0 18px;
+  }
+
+  .over-stat-item {
+    padding: 10px;
+    border-radius: 12px;
+    background: rgba(7, 11, 28, 0.85);
+    border: 1px solid rgba(0, 240, 255, 0.25);
+  }
+
+  .over-stat-item .lbl {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .over-stat-item .val {
+    font-size: 24px;
+    font-weight: 900;
+    color: var(--cyan);
+    text-shadow: 0 0 10px rgba(0, 240, 255, 0.55);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .over-stat-item .val.gold {
+    color: var(--yellow);
+    text-shadow: 0 0 10px rgba(255, 233, 77, 0.65);
+  }
+
+  .btn-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  /* ===== Адаптивность для мобильных экранов ===== */
+  @media (max-width: 840px) {
+    header {
+      padding: 5px 8px;
+    }
+    .logo {
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+    .chip {
+      padding: 4px 7px;
+      font-size: 10px;
+    }
+    .chip.user {
+      max-width: 86px;
+    }
+    .top-hud {
+      margin: 3px auto 2px;
+      gap: 4px;
+    }
+    .hud-card {
+      padding: 4px 8px;
+    }
+    .hud-sub {
+      display: none;
+    }
+    .side-col {
+      display: none;
+    }
+    .mobile-mini-rail {
+      display: flex;
+    }
+    .mobile-pad {
+      display: grid;
+    }
+    .stage-wrap {
+      gap: 6px;
+      padding: 2px 4px;
+    }
+    .howto-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .chip.user {
+      display: none;
+    }
+    .hud-label {
+      font-size: 8.5px;
+      letter-spacing: 0.4px;
+    }
+    .hud-num {
+      font-size: 15px;
+    }
+    .hud-row-2 .hud-num {
+      font-size: 13.5px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<div class="app-shell">
+  <header>
+    <div class="logo">🐠 NEON AQUA TETRIS</div>
+    <div class="header-right">
+      <button type="button" class="chip icon-chip" id="soundBtn" title="Звук (M)" aria-label="Переключить звук">🔊</button>
+      <button type="button" class="chip icon-chip" id="pauseBtn" title="Пауза (P)" aria-label="Пауза">⏸</button>
+      <button type="button" class="chip icon-chip" id="fsBtn" title="Полный экран" aria-label="Полный экран">⛶</button>
+      <div class="chip lb" id="lbHeaderBtn">🏆 ЛИДЕРЫ</div>
+      <div class="chip user" id="userChip">ИГРОК</div>
+      <div class="chip menu" id="menuBtn">◀ МЕНЮ</div>
+    </div>
+  </header>
+
+  <!-- Верхний UI в две строки с крупными жирными числами -->
+  <section class="top-hud" aria-label="Панель статистики">
+    <div class="hud-row hud-row-1">
+      <div class="hud-card">
+        <div class="hud-meta">
+          <span class="hud-label">ОЧКИ</span>
+        </div>
+        <span class="hud-num" id="scoreVal">0</span>
+      </div>
+      <div class="hud-card accent-green">
+        <div class="hud-meta">
+          <span class="hud-label">МОЙ РЕКОРД</span>
+        </div>
+        <span class="hud-num green" id="bestVal">0</span>
+      </div>
+      <div class="hud-card accent-yellow">
+        <div class="hud-meta">
+          <span class="hud-label">ЛИДЕР МИРА</span>
+          <span class="hud-sub" id="globalHolder">—</span>
+        </div>
+        <span class="hud-num yellow" id="globalVal">0</span>
+      </div>
+    </div>
+
+    <div class="hud-row hud-row-2">
+      <div class="hud-card accent-purple">
+        <span class="hud-label">УРОВЕНЬ</span>
+        <span class="hud-num purple" id="levelVal">1</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">ЛИНИИ</span>
+        <span class="hud-num" id="linesVal">0</span>
+      </div>
+      <div class="hud-card accent-magenta">
+        <span class="hud-label">КОМБО</span>
+        <span class="hud-num magenta" id="comboVal">x0</span>
+      </div>
+      <div class="hud-card accent-yellow">
+        <span class="hud-label">РЫБКИ 🐠</span>
+        <span class="hud-num yellow" id="fishVal">0</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Центральная сцена -->
+  <main class="stage-wrap" id="stageWrap">
+    <!-- Левая колонка (ПК) -->
+    <aside class="side-col">
+      <div class="glass-box">
+        <div class="box-title">
+          <span>КАРМАН</span>
+          <span class="key-hint">C</span>
+        </div>
+        <div class="mini-canvas-wrap" id="holdBoxBtn" title="Обменять фигуру (C)">
+          <canvas id="holdCanvas" width="124" height="84"></canvas>
+        </div>
+      </div>
+
+      <div class="glass-box">
+        <div class="box-title">
+          <span>ГИДРО-ЗАЛП</span>
+          <span class="key-hint">F</span>
+        </div>
+        <div class="surge-row">
+          <span class="hud-label">ЗАРЯД ПУШКИ</span>
+          <span class="surge-pct" id="surgeVal">0%</span>
+        </div>
+        <div class="surge-meter-track">
+          <div class="surge-meter-fill" id="surgeFill"></div>
+        </div>
+        <button type="button" class="surge-btn" id="surgeBtn">🫧 АКВА-ВЫСТРЕЛ</button>
+      </div>
+
+      <div class="glass-box">
+        <div class="box-title"><span>АКВА-БОНУСЫ</span></div>
+        <div class="legend-list">
+          <div class="legend-item"><span>🐠 Спасённая рыбка</span><strong>+50×УР</strong></div>
+          <div class="legend-item"><span>✨ Золотая + Залп</span><strong>+150×УР</strong></div>
+          <div class="legend-item"><span>💧 Слияние воды</span><strong>+15</strong></div>
+          <div class="legend-item"><span>⚡ Рубеж очков</span><strong>каждые 100</strong></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Игровой аквариум 10x20 -->
+    <div class="tank-shell" id="tankShell">
+      <div class="event-banner" id="eventBanner">⚡ РУБЕЖ 100 ОЧКОВ!</div>
+      <canvas id="gameCanvas" width="300" height="600"></canvas>
+    </div>
+
+    <!-- Правая колонка (ПК) -->
+    <aside class="side-col">
+      <div class="glass-box">
+        <div class="box-title"><span>СЛЕДУЮЩИЕ</span></div>
+        <div class="mini-canvas-wrap">
+          <canvas id="nextCanvas" width="124" height="228"></canvas>
+        </div>
+      </div>
+
+      <div class="glass-box">
+        <div class="box-title"><span>УПРАВЛЕНИЕ</span></div>
+        <div class="legend-list">
+          <div class="legend-item"><span>Движение</span><strong>← → / AD</strong></div>
+          <div class="legend-item"><span>Поворот</span><strong>↑ / W</strong></div>
+          <div class="legend-item"><span>Мгновенно</span><strong>SPACE</strong></div>
+          <div class="legend-item"><span>Карман / Залп</span><strong>C / F</strong></div>
+          <div class="legend-item"><span>Пауза</span><strong>P / ESC</strong></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Компактная боковая панель для мобильных -->
+    <div class="mobile-mini-rail">
+      <div class="mobile-mini-box" id="mobileHoldTap">
+        <div class="mobile-mini-label">КАРМАН</div>
+        <canvas id="holdCanvasMob" width="56" height="44"></canvas>
+      </div>
+      <div class="mobile-mini-box">
+        <div class="mobile-mini-label">СЛЕД.</div>
+        <canvas id="nextCanvasMob" width="56" height="128"></canvas>
+      </div>
+      <button type="button" class="surge-btn" id="surgeBtnMob" style="padding:7px 3px;font-size:9.5px;">🫧 0%</button>
+    </div>
+  </main>
+
+  <!-- Мобильный пульт -->
+  <div class="mobile-pad" id="mobilePad">
+    <button type="button" class="m-btn" data-act="left">◀<span>ВЛЕВО</span></button>
+    <button type="button" class="m-btn" data-act="rotate">⟳<span>ПОВОРОТ</span></button>
+    <button type="button" class="m-btn" data-act="down">▼<span>ВНИЗ</span></button>
+    <button type="button" class="m-btn" data-act="right">▶<span>ВПРАВО</span></button>
+    <button type="button" class="m-btn drop-btn" data-act="drop">⚡<span>СБРОС</span></button>
+    <button type="button" class="m-btn" data-act="hold">⇄<span>КАРМАН</span></button>
+  </div>
+</div>
+
+<!-- Заставка перед стартом -->
+<div class="overlay-screen" id="startOverlay">
+  <div class="overlay-card">
+    <div class="splash-badge">NEON ARCADE • CYBER AQUARIUM</div>
+    <h1 class="splash-title">NEON AQUA TETRIS</h1>
+    <p class="splash-sub">Прозрачные неоновые фигуры, наполненные живой водой, пузырьками и рыбками!</p>
+
+    <div class="splash-preview-wrap">
+      <canvas id="splashCanvas" width="250" height="106"></canvas>
+    </div>
+
+    <div class="howto-grid">
+      <div class="howto-box">
+        <div class="howto-head">⌨️ ПК / Клавиатура</div>
+        <b>← →</b> перемещение • <b>↑</b> поворот<br>
+        <b>↓</b> ускорить • <b>Space</b> сброс<br>
+        <b>C</b> карман • <b>F</b> гидро-залп • <b>P</b> пауза
+      </div>
+      <div class="howto-box">
+        <div class="howto-head">📱 Смартфон / Жесты</div>
+        Перетаскивай палец <b>влево/вправо/вниз</b>, <b>тап</b> по полю — поворот, <b>резкий свайп вниз</b> — мгновенный сброс!
+      </div>
+      <div class="howto-box full">
+        <div class="howto-head">🐠 Правила Кибер-Аквариума</div>
+        Соединяй цветные стеклянные блоки в общие водные резервуары! Сжигай заполненные линии гидро-лазерами, чтобы выпускать рыбок в открытый океан за бонус-очки. <b>Золотая рыбка</b> производит прицельный торпедный выстрел по завалам!
+      </div>
+    </div>
+
+    <button type="button" class="play-btn" id="startBtn">ИГРАТЬ</button>
+  </div>
+</div>
+
+<!-- Экран паузы -->
+<div class="overlay-screen hidden" id="pauseOverlay">
+  <div class="overlay-card" style="max-width:380px;">
+    <div class="splash-badge">СИСТЕМА НА ПАУЗЕ</div>
+    <h2 class="splash-title" style="font-size:30px;">ПАУЗА</h2>
+    <p class="splash-sub" style="margin-bottom:20px;">Рыбки спокойно плавают в резервуарах и ждут продолжения.</p>
+    <div class="btn-stack">
+      <button type="button" class="play-btn" id="resumeBtn">ПРОДОЛЖИТЬ</button>
+      <button type="button" class="secondary-btn" id="restartFromPauseBtn">ЗАНОВО</button>
+    </div>
+  </div>
+</div>
+
+<!-- Экран завершения игры -->
+<div class="overlay-screen hidden" id="gameOverOverlay">
+  <div class="overlay-card" style="max-width:440px;">
+    <div class="splash-badge" id="overBadge">РЕЗЕРВУАР ПЕРЕПОЛНЕН</div>
+    <h2 class="splash-title" id="overTitle" style="font-size:30px;">ИГРА ОКОНЧЕНА</h2>
+
+    <div class="over-stats">
+      <div class="over-stat-item">
+        <div class="lbl">НАБРАНО ОЧКОВ</div>
+        <div class="val" id="finalScoreVal">0</div>
+      </div>
+      <div class="over-stat-item">
+        <div class="lbl">ЛИЧНЫЙ РЕКОРД</div>
+        <div class="val gold" id="finalBestVal">0</div>
+      </div>
+      <div class="over-stat-item">
+        <div class="lbl">ЛИНИИ / УРОВЕНЬ</div>
+        <div class="val" id="finalLinesVal">0 / 1</div>
+      </div>
+      <div class="over-stat-item">
+        <div class="lbl">СПАСЕНО РЫБОК 🐠</div>
+        <div class="val gold" id="finalFishVal">0</div>
+      </div>
+    </div>
+
+    <div class="btn-stack">
+      <button type="button" class="play-btn" id="retryBtn">ИГРАТЬ СНОВА</button>
+      <button type="button" class="secondary-btn" id="overLbBtn">🏆 ТАБЛИЦА ЛИДЕРОВ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   Чистая математическая логика игры (глобальный модуль AquaTrisLogic)
+   ===================================================================== */
+const AquaTrisLogic = {
+  scoreForLines(lines, level = 1) {
+    const n = Math.max(0, Math.floor(Number(lines) || 0));
+    const lvl = Math.max(1, Math.floor(Number(level) || 1));
+    if (n === 0) return 0;
+    const base = [0, 100, 300, 500, 800];
+    const pts = n <= 4 ? base[n] : 800 + (n - 4) * 300;
+    return pts * lvl;
+  },
+
+  levelForLines(totalLines) {
+    const n = Math.max(0, Math.floor(Number(totalLines) || 0));
+    return Math.floor(n / 10) + 1;
+  },
+
+  gravityMs(level) {
+    const lvl = Math.max(1, Math.floor(Number(level) || 1));
+    return Math.max(70, Math.round(850 * Math.pow(0.84, lvl - 1)));
+  },
+
+  milestoneFor(score) {
+    const s = Math.max(0, Math.floor(Number(score) || 0));
+    return Math.floor(s / 100) * 100;
+  },
+
+  comboBonus(combo, level = 1) {
+    const c = Math.floor(Number(combo) || 0);
+    if (c <= 0) return 0;
+    const lvl = Math.max(1, Math.floor(Number(level) || 1));
+    return 50 * c * lvl;
+  },
+
+  hardDropPoints(cells) {
+    const c = Math.max(0, Math.floor(Number(cells) || 0));
+    return c * 2;
+  },
+
+  softDropPoints(cells) {
+    const c = Math.max(0, Math.floor(Number(cells) || 0));
+    return c;
+  },
+
+  rotateMatrix(matrix, dir = 1) {
+    if (!Array.isArray(matrix) || matrix.length === 0) return [];
+    const rows = matrix.length;
+    const cols = matrix[0].length;
+    const clockwise = Number(dir) >= 0;
+    const res = Array.from({ length: cols }, () => Array(rows).fill(0));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (clockwise) {
+          res[c][rows - 1 - r] = matrix[r][c];
+        } else {
+          res[cols - 1 - c][r] = matrix[r][c];
+        }
+      }
+    }
+    return res;
+  }
+};
+window.AquaTrisLogic = AquaTrisLogic;
+
+/* =====================================================================
+   Синтезатор подводного неонового звука (Web Audio API)
+   ===================================================================== */
+const AquaAudio = (() => {
+  let ctx = null;
+  let muted = localStorage.getItem('neon_aqua_muted') === '1';
+
+  function ensure() {
+    if (muted) return null;
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { ctx = new AC(); } catch { return null; }
+    }
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    return ctx;
+  }
+
+  function tone(freq, type, dur, vol = 0.12, slideTo = null, delay = 0) {
+    const ac = ensure();
+    if (!ac) return;
+    try {
+      const t0 = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t0 + dur);
+      }
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    } catch {}
+  }
+
+  function bubblePop(delay = 0, baseFreq = 520) {
+    tone(baseFreq, 'sine', 0.085, 0.08, baseFreq * 1.95, delay);
+  }
+
+  return {
+    isMuted() { return muted; },
+    toggleMute() {
+      muted = !muted;
+      try { localStorage.setItem('neon_aqua_muted', muted ? '1' : '0'); } catch {}
+      if (!muted) {
+        ensure();
+        bubblePop(0, 600);
+      }
+      return muted;
+    },
+    unlock() { ensure(); },
+    move() {
+      tone(320, 'sine', 0.055, 0.055, 430);
+    },
+    rotate() {
+      tone(460, 'triangle', 0.08, 0.08, 760);
+      bubblePop(0.03, 680);
+    },
+    softDrop() {
+      tone(250, 'sine', 0.04, 0.045, 210);
+    },
+    hardDrop() {
+      tone(190, 'triangle', 0.16, 0.14, 58);
+      bubblePop(0.02, 480);
+      bubblePop(0.06, 660);
+      bubblePop(0.10, 880);
+    },
+    lock() {
+      tone(150, 'sine', 0.09, 0.08, 95);
+      bubblePop(0.02, 540);
+    },
+    hold() {
+      tone(390, 'sine', 0.08, 0.08, 580);
+      tone(580, 'triangle', 0.09, 0.07, 780, 0.06);
+    },
+    shot() {
+      tone(920, 'sawtooth', 0.14, 0.085, 220);
+      tone(1280, 'sine', 0.12, 0.08, 420, 0.02);
+    },
+    clear(lines, combo) {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      const count = Math.min(5, lines + 1);
+      const boost = 1 + Math.min(0.4, combo * 0.06);
+      this.shot();
+      for (let i = 0; i < count; i++) {
+        tone(notes[i] * boost, 'triangle', 0.22, 0.11, notes[i] * boost * 1.04, i * 0.055);
+        bubblePop(i * 0.05 + 0.03, 620 + i * 130);
+      }
+    },
+    fishRescue(golden) {
+      if (golden) {
+        tone(784, 'sine', 0.12, 0.11, 1175, 0.04);
+        tone(1175, 'triangle', 0.22, 0.11, 1568, 0.12);
+      } else {
+        bubblePop(0.03, 740);
+      }
+    },
+    milestone() {
+      const chord = [587.33, 739.99, 880, 1174.66];
+      chord.forEach((f, i) => tone(f, 'triangle', 0.24, 0.085, f * 1.02, i * 0.045));
+    },
+    record() {
+      const fanfare = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+      fanfare.forEach((f, i) => tone(f, 'triangle', 0.28, 0.12, f * 1.03, i * 0.06));
+    },
+    gameOver() {
+      const sad = [392, 349.23, 311.13, 261.63];
+      sad.forEach((f, i) => tone(f, 'sawtooth', 0.28, 0.08, f * 0.88, i * 0.12));
+    }
+  };
+})();
+
+/* =====================================================================
+   Инициализация платформы и основного движка игры
+   ===================================================================== */
+document.addEventListener('DOMContentLoaded', () => {
+  'use strict';
+
+  const GAME_ID = 'neon-aqua-tetris';
+
+  // 1. Получение имени текущего игрока
+  const currentPlayer = (typeof Auth !== 'undefined' && Auth.get) ? Auth.get() : null;
+
+  // 2. Отображение имени в шапке
+  const userChip = document.getElementById('userChip');
+  if (userChip) {
+    userChip.textContent = currentPlayer ? `👤 ${currentPlayer}` : 'ГОСТЬ';
+  }
+
+  // 3. Открытие модалки лидеров
+  document.getElementById('lbHeaderBtn')?.addEventListener('click', () => {
+    if (typeof LeaderboardUI !== 'undefined') LeaderboardUI.open(GAME_ID);
+  });
+  document.getElementById('overLbBtn')?.addEventListener('click', () => {
+    if (typeof LeaderboardUI !== 'undefined') LeaderboardUI.open(GAME_ID);
+  });
+
+  // 4. Возврат в главное меню
+  document.getElementById('menuBtn')?.addEventListener('click', () => {
+    window.location.href = 'index.html';
+  });
+
+  // DOM-элементы статистики
+  const scoreEl = document.getElementById('scoreVal');
+  const bestEl = document.getElementById('bestVal');
+  const globalEl = document.getElementById('globalVal');
+  const globalHolderEl = document.getElementById('globalHolder');
+  const levelEl = document.getElementById('levelVal');
+  const linesEl = document.getElementById('linesVal');
+  const comboEl = document.getElementById('comboVal');
+  const fishEl = document.getElementById('fishVal');
+  const surgeValEl = document.getElementById('surgeVal');
+  const surgeFillEl = document.getElementById('surgeFill');
+  const surgeBtn = document.getElementById('surgeBtn');
+  const surgeBtnMob = document.getElementById('surgeBtnMob');
+  const eventBanner = document.getElementById('eventBanner');
+  const soundBtn = document.getElementById('soundBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const fsBtn = document.getElementById('fsBtn');
+
+  const startOverlay = document.getElementById('startOverlay');
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+
+  let storedPersonalBest = 0;
+  let storedGlobalRecord = { username: '—', score: 0 };
+
+  // 5. Мгновенная загрузка рекордов из локального кеша
+  function loadStats() {
+    if (typeof Leaderboard === 'undefined') return;
+    const myBest = Leaderboard.getPlayerBest(GAME_ID, currentPlayer);
+    const globalRec = Leaderboard.getGlobalRecord(GAME_ID);
+    storedPersonalBest = Number(myBest) || 0;
+    storedGlobalRecord = globalRec || { username: '—', score: 0 };
+    refreshHudRecords();
+  }
+
+  function refreshHudRecords() {
+    const liveBest = Math.max(storedPersonalBest, score);
+    const liveGlobal = Math.max(storedGlobalRecord.score || 0, score);
+    bestEl.textContent = liveBest.toLocaleString('ru-RU');
+    globalEl.textContent = liveGlobal.toLocaleString('ru-RU');
+    if (globalHolderEl) {
+      const holder = (score > (storedGlobalRecord.score || 0) && score > 0)
+        ? (currentPlayer || 'ВЫ')
+        : (storedGlobalRecord.username || '—');
+      globalHolderEl.textContent = holder;
+    }
+  }
+
+  window.addEventListener('leaderboard-updated', loadStats);
+
+  // 6. Отправка рекорда по завершении игры
+  async function onGameOver(finalScore) {
+    if (currentPlayer && finalScore > 0 && typeof Leaderboard !== 'undefined') {
+      await Leaderboard.submit(GAME_ID, currentPlayer, finalScore);
+      loadStats();
+    }
+  }
+
+  // Настройка кнопки звука
+  function syncSoundBtn() {
+    const m = AquaAudio.isMuted();
+    soundBtn.textContent = m ? '🔇' : '🔊';
+    soundBtn.classList.toggle('muted', m);
+  }
+  syncSoundBtn();
+
+  soundBtn.addEventListener('click', () => {
+    AquaAudio.toggleMute();
+    syncSoundBtn();
+    soundBtn.blur();
+  });
+
+  // Полноэкранный режим (скрывает адресную строку на мобильных)
+  function tryEnterMobileFullscreen() {
+    const isMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 840;
+    if (!isMobile) return;
+    window.scrollTo(0, 1);
+    const root = document.documentElement;
+    if (!document.fullscreenElement && root.requestFullscreen) {
+      root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    }
+  }
+
+  fsBtn.addEventListener('click', () => {
+    fsBtn.blur();
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  });
+
+  /* =====================================================================
+     Конфигурация фигур с водой, рыбками и пузырьками
+     ===================================================================== */
+  const COLS = 10;
+  const ROWS = 20;
+
+  const PIECE_DEFS = {
+    I: {
+      matrix: [
+        [0, 0, 0, 0],
+        [1, 1, 1, 1],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0]
+      ],
+      hex: '#00f0ff',
+      rgb: [0, 240, 255],
+      fishColor: '#ff9d2e'
+    },
+    O: {
+      matrix: [
+        [1, 1],
+        [1, 1]
+      ],
+      hex: '#ffe94d',
+      rgb: [255, 233, 77],
+      fishColor: '#ff2bd6'
+    },
+    T: {
+      matrix: [
+        [0, 1, 0],
+        [1, 1, 1],
+        [0, 0, 0]
+      ],
+      hex: '#a855ff',
+      rgb: [168, 85, 255],
+      fishColor: '#00ff88'
+    },
+    S: {
+      matrix: [
+        [0, 1, 1],
+        [1, 1, 0],
+        [0, 0, 0]
+      ],
+      hex: '#00ff88',
+      rgb: [0, 255, 136],
+      fishColor: '#ff3385'
+    },
+    Z: {
+      matrix: [
+        [1, 1, 0],
+        [0, 1, 1],
+        [0, 0, 0]
+      ],
+      hex: '#ff3355',
+      rgb: [255, 51, 85],
+      fishColor: '#00f0ff'
+    },
+    J: {
+      matrix: [
+        [1, 0, 0],
+        [1, 1, 1],
+        [0, 0, 0]
+      ],
+      hex: '#26b8ff',
+      rgb: [38, 184, 255],
+      fishColor: '#ffe94d'
+    },
+    L: {
+      matrix: [
+        [0, 0, 1],
+        [1, 1, 1],
+        [0, 0, 0]
+      ],
+      hex: '#ff00d4',
+      rgb: [255, 0, 212],
+      fishColor: '#4dffea'
+    }
+  };
+
+  const PIECE_TYPES = Object.keys(PIECE_DEFS);
+
+  /* =====================================================================
+     Холсты и адаптивный ресайз
+     ===================================================================== */
+  const bgCanvas = document.getElementById('bgCanvas');
+  const bgCtx = bgCanvas.getContext('2d');
+
+  const gameCanvas = document.getElementById('gameCanvas');
+  const ctx = gameCanvas.getContext('2d');
+
+  const holdCanvas = document.getElementById('holdCanvas');
+  const holdCtx = holdCanvas.getContext('2d');
+  const nextCanvas = document.getElementById('nextCanvas');
+  const nextCtx = nextCanvas.getContext('2d');
+
+  const holdCanvasMob = document.getElementById('holdCanvasMob');
+  const holdCtxMob = holdCanvasMob.getContext('2d');
+  const nextCanvasMob = document.getElementById('nextCanvasMob');
+  const nextCtxMob = nextCanvasMob.getContext('2d');
+
+  const splashCanvas = document.getElementById('splashCanvas');
+  const splashCtx = splashCanvas.getContext('2d');
+
+  const stageWrap = document.getElementById('stageWrap');
+
+  let bgW = window.innerWidth;
+  let bgH = window.innerHeight;
+  let cellSize = 28;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function setupHiDpiCanvas(canvas, context, cssW, cssH) {
+    canvas.style.width = `${cssW}px`;
+    canvas.style.height = `${cssH}px`;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function resizeAll() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    bgW = window.innerWidth;
+    bgH = window.innerHeight;
+    setupHiDpiCanvas(bgCanvas, bgCtx, bgW, bgH);
+
+    const rect = stageWrap.getBoundingClientRect();
+    const isMobile = window.innerWidth <= 840;
+    const reservedW = isMobile ? 88 : 380;
+    const availW = Math.max(160, rect.width - reservedW);
+    const availH = Math.max(240, rect.height - 18);
+
+    cellSize = Math.max(14, Math.min(36, Math.floor(Math.min(availH / ROWS, availW / COLS))));
+    const boardW = cellSize * COLS;
+    const boardH = cellSize * ROWS;
+    setupHiDpiCanvas(gameCanvas, ctx, boardW, boardH);
+
+    setupHiDpiCanvas(holdCanvas, holdCtx, 124, 84);
+    setupHiDpiCanvas(nextCanvas, nextCtx, 124, 228);
+    setupHiDpiCanvas(holdCanvasMob, holdCtxMob, 56, 44);
+    setupHiDpiCanvas(nextCanvasMob, nextCtxMob, 56, 128);
+    setupHiDpiCanvas(splashCanvas, splashCtx, 250, 106);
+  }
+
+  window.addEventListener('resize', resizeAll);
+
+  /* =====================================================================
+     Живой подводный фон за пределами игрового поля
+     ===================================================================== */
+  const bgFishes = [];
+  const bgBubbles = [];
+  const bgRipples = [];
+
+  function spawnBgFish(custom) {
+    const goRight = custom?.dir ? custom.dir > 0 : Math.random() < 0.5;
+    const palette = ['#00f0ff', '#ff2bd6', '#00ff88', '#ffe94d', '#a855ff'];
+    bgFishes.push({
+      x: custom?.x ?? (goRight ? -40 : bgW + 40),
+      y: custom?.y ?? (80 + Math.random() * Math.max(200, bgH - 140)),
+      vx: (goRight ? 1 : -1) * (24 + Math.random() * 42),
+      vy: (Math.random() - 0.5) * 8,
+      size: custom?.size ?? (8 + Math.random() * 12),
+      color: custom?.color ?? palette[Math.floor(Math.random() * palette.length)],
+      phase: Math.random() * Math.PI * 2,
+      golden: !!custom?.golden
+    });
+    if (bgFishes.length > 28) bgFishes.shift();
+  }
+
+  for (let i = 0; i < 16; i++) {
+    spawnBgFish({ x: Math.random() * window.innerWidth });
+  }
+  for (let i = 0; i < 42; i++) {
+    bgBubbles.push({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: 1.5 + Math.random() * 4.5,
+      vy: 16 + Math.random() * 34,
+      wobble: Math.random() * Math.PI * 2,
+      hue: Math.random() < 0.65 ? '#00f0ff' : '#ff2bd6'
+    });
+  }
+
+  function triggerBgPulse(color = '#00f0ff', strength = 1) {
+    bgRipples.push({
+      x: bgW * 0.5,
+      y: bgH * 0.54,
+      r: 30,
+      maxR: Math.hypot(bgW, bgH) * 0.62,
+      alpha: 0.55 * strength,
+      color
+    });
+  }
+
+  function drawVectorFish(context, x, y, size, facing, color, golden, time) {
+    context.save();
+    context.translate(x, y);
+    context.scale(facing >= 0 ? 1 : -1, 1);
+
+    const wag = Math.sin(time * 11 + x * 0.05) * 0.28;
+    const fillCol = golden ? '#ffe94d' : color;
+
+    // Мягкий неоновый ореол
+    context.fillStyle = golden ? 'rgba(255, 233, 77, 0.28)' : 'rgba(255, 255, 255, 0.14)';
+    context.beginPath();
+    context.ellipse(0, 0, size * 1.15, size * 0.72, 0, 0, Math.PI * 2);
+    context.fill();
+
+    // Хвостовой плавник
+    context.save();
+    context.translate(-size * 0.62, 0);
+    context.rotate(wag);
+    context.fillStyle = fillCol;
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(-size * 0.58, -size * 0.45);
+    context.lineTo(-size * 0.36, 0);
+    context.lineTo(-size * 0.58, size * 0.45);
+    context.closePath();
+    context.fill();
+    context.restore();
+
+    // Спинной плавник
+    context.fillStyle = golden ? '#fff6a8' : fillCol;
+    context.beginPath();
+    context.moveTo(-size * 0.15, -size * 0.34);
+    context.quadraticCurveTo(-size * 0.35, -size * 0.72, -size * 0.48, -size * 0.22);
+    context.closePath();
+    context.fill();
+
+    // Тело рыбки
+    context.fillStyle = fillCol;
+    context.beginPath();
+    context.moveTo(size * 0.78, 0);
+    context.quadraticCurveTo(size * 0.2, -size * 0.56, -size * 0.68, -size * 0.12);
+    context.lineTo(-size * 0.68, size * 0.12);
+    context.quadraticCurveTo(size * 0.2, size * 0.56, size * 0.78, 0);
+    context.closePath();
+    context.fill();
+
+    // Блик на спинке
+    context.fillStyle = 'rgba(255,255,255,0.55)';
+    context.beginPath();
+    context.ellipse(size * 0.12, -size * 0.16, size * 0.34, size * 0.1, -0.15, 0, Math.PI * 2);
+    context.fill();
+
+    // Глазик
+    context.fillStyle = '#061024';
+    context.beginPath();
+    context.arc(size * 0.42, -size * 0.08, Math.max(1.2, size * 0.13), 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#ffffff';
+    context.beginPath();
+    context.arc(size * 0.45, -size * 0.11, Math.max(0.6, size * 0.05), 0, Math.PI * 2);
+    context.fill();
+
+    context.restore();
+  }
+
+  function updateAndDrawBg(dt, time) {
+    bgCtx.clearRect(0, 0, bgW, bgH);
+
+    // 1. Подводные лучи света (каустика сверху)
+    for (let i = 0; i < 5; i++) {
+      const baseX = (bgW * (i + 0.5)) / 5 + Math.sin(time * 0.45 + i * 1.4) * 55;
+      const grad = bgCtx.createLinearGradient(baseX, 0, baseX + 60, bgH * 0.85);
+      const isCyan = i % 2 === 0;
+      grad.addColorStop(0, isCyan ? 'rgba(0, 240, 255, 0.09)' : 'rgba(168, 85, 255, 0.08)');
+      grad.addColorStop(1, 'rgba(5, 6, 15, 0)');
+      bgCtx.fillStyle = grad;
+      bgCtx.beginPath();
+      bgCtx.moveTo(baseX - 45, 0);
+      bgCtx.lineTo(baseX + 45, 0);
+      bgCtx.lineTo(baseX + 155, bgH * 0.9);
+      bgCtx.lineTo(baseX - 115, bgH * 0.9);
+      bgCtx.closePath();
+      bgCtx.fill();
+    }
+
+    // 2. Кибер-сетка морского дна
+    const horizon = bgH * 0.76;
+    bgCtx.save();
+    bgCtx.strokeStyle = 'rgba(0, 240, 255, 0.08)';
+    bgCtx.lineWidth = 1;
+    for (let i = 0; i < 7; i++) {
+      const p = ((i / 7) + (time * 0.08) % (1 / 7));
+      const y = horizon + Math.pow(p, 1.7) * (bgH - horizon);
+      bgCtx.beginPath();
+      bgCtx.moveTo(0, y);
+      bgCtx.lineTo(bgW, y);
+      bgCtx.stroke();
+    }
+    for (let i = -6; i <= 6; i++) {
+      bgCtx.beginPath();
+      bgCtx.moveTo(bgW * 0.5 + i * 45, horizon);
+      bgCtx.lineTo(bgW * 0.5 + i * 210, bgH);
+      bgCtx.stroke();
+    }
+    bgCtx.restore();
+
+    // 3. Фоновые стайки неоновых рыбок
+    for (const f of bgFishes) {
+      f.x += f.vx * dt;
+      f.y += Math.sin(time * 1.6 + f.phase) * 12 * dt + f.vy * dt;
+      if (f.vx > 0 && f.x > bgW + 60) f.x = -50;
+      if (f.vx < 0 && f.x < -60) f.x = bgW + 50;
+      if (f.y < 60) f.y = 60;
+      if (f.y > bgH - 40) f.y = bgH - 40;
+      drawVectorFish(bgCtx, f.x, f.y, f.size, f.vx, f.color, f.golden, time + f.phase);
+    }
+
+    // 4. Всплывающие пузырьки глубины
+    for (const b of bgBubbles) {
+      b.y -= b.vy * dt;
+      const bx = b.x + Math.sin(time * 2 + b.wobble) * 10;
+      if (b.y < -15) {
+        b.y = bgH + 15;
+        b.x = Math.random() * bgW;
+      }
+      bgCtx.strokeStyle = b.hue === '#00f0ff' ? 'rgba(0, 240, 255, 0.35)' : 'rgba(255, 43, 214, 0.32)';
+      bgCtx.lineWidth = 1.2;
+      bgCtx.beginPath();
+      bgCtx.arc(bx, b.y, b.r, 0, Math.PI * 2);
+      bgCtx.stroke();
+      bgCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      bgCtx.beginPath();
+      bgCtx.arc(bx - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.25, 0, Math.PI * 2);
+      bgCtx.fill();
+    }
+
+    // 5. Энергетические волны вокруг поля при событиях
+    for (let i = bgRipples.length - 1; i >= 0; i--) {
+      const rp = bgRipples[i];
+      rp.r += 420 * dt;
+      rp.alpha -= 0.52 * dt;
+      if (rp.alpha <= 0 || rp.r > rp.maxR) {
+        bgRipples.splice(i, 1);
+        continue;
+      }
+      bgCtx.save();
+      bgCtx.globalAlpha = Math.max(0, rp.alpha);
+      bgCtx.strokeStyle = rp.color;
+      bgCtx.lineWidth = 2.5;
+      bgCtx.beginPath();
+      bgCtx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      bgCtx.stroke();
+      bgCtx.restore();
+    }
+  }
+
+  /* =====================================================================
+     Состояние игры, доска, фигуры с рыбками и спецэффекты
+     ===================================================================== */
+  let state = 'splash'; // 'splash' | 'playing' | 'paused' | 'gameover'
+  let board = createEmptyBoard();
+  let bag = [];
+  let nextQueue = [];
+  let activePiece = null;
+  let holdPiece = null;
+  let canHold = true;
+
+  let score = 0;
+  let lines = 0;
+  let level = 1;
+  let combo = -1;
+  let rescuedFish = 0;
+  let surgeCharge = 0; // 0..100
+  let lastMilestone = 0;
+  let runStartBest = 0;
+  let runStartGlobal = 0;
+  let celebratedPersonal = false;
+  let celebratedGlobal = false;
+
+  let dropTimer = 0;
+  let lockTimer = 0;
+  let lockMoves = 0;
+  let screenShake = 0;
+
+  // Спецэффекты на игровом поле
+  const particles = [];
+  const shockwaves = [];
+  const laserShots = [];
+  const torpedoes = [];
+  const flyingFishes = [];
+  const popups = [];
+
+  let bannerTimeout = null;
+  function showBanner(text, variant = 'cyan') {
+    if (!eventBanner) return;
+    eventBanner.textContent = text;
+    eventBanner.className = `event-banner show ${variant}`;
+    clearTimeout(bannerTimeout);
+    bannerTimeout = setTimeout(() => {
+      eventBanner.classList.remove('show');
+    }, 1850);
+  }
+
+  function pulseHudNum(el) {
+    if (!el) return;
+    el.classList.add('pulse');
+    setTimeout(() => el.classList.remove('pulse'), 160);
+  }
+
+  function createEmptyBoard() {
+    return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  }
+
+  function getOccupiedCells(matrix) {
+    const out = [];
+    for (let r = 0; r < matrix.length; r++) {
+      for (let c = 0; c < matrix[r].length; c++) {
+        if (matrix[r][c]) out.push({ r, c });
+      }
+    }
+    return out;
+  }
+
+  function pickNeighborCell(cells, curr, prev) {
+    const neighbors = cells.filter(
+      n => Math.abs(n.r - curr.r) + Math.abs(n.c - curr.c) === 1
+    );
+    if (neighbors.length === 0) return { ...curr };
+    if (neighbors.length > 1 && prev) {
+      const dr = curr.r - prev.r;
+      const dc = curr.c - prev.c;
+      const straight = neighbors.find(n => n.r === curr.r + dr && n.c === curr.c + dc);
+      if (straight && Math.random() < 0.75) return { ...straight };
+      const nonBack = neighbors.filter(n => !(n.r === prev.r && n.c === prev.c));
+      if (nonBack.length > 0) {
+        return { ...nonBack[Math.floor(Math.random() * nonBack.length)] };
+      }
+    }
+    return { ...neighbors[Math.floor(Math.random() * neighbors.length)] };
+  }
+
+  function createAquaPiece(type) {
+    const def = PIECE_DEFS[type];
+    const matrix = def.matrix.map(row => row.slice());
+    const cells = getOccupiedCells(matrix);
+
+    // 1 или 2 живые рыбки внутри фигуры (с шансом золотой рыбки)
+    const fishCount = (type === 'I' || Math.random() < 0.35) ? 2 : 1;
+    const fishes = [];
+    for (let i = 0; i < fishCount; i++) {
+      const startCell = cells[(i * 2) % cells.length];
+      const nextCell = pickNeighborCell(cells, startCell, null);
+      const golden = i === 0 && Math.random() < 0.22;
+      fishes.push({
+        from: { ...startCell },
+        to: { ...nextCell },
+        t: Math.random() * 0.6,
+        speed: 0.95 + Math.random() * 0.55,
+        facing: nextCell.c >= startCell.c ? 1 : -1,
+        golden,
+        color: def.fishColor,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Пузырьки внутри фигуры
+    const bubbles = Array.from({ length: 6 }, () => ({
+      u: 0.15 + Math.random() * 0.7,
+      v: Math.random(),
+      speed: 0.35 + Math.random() * 0.45,
+      r: 1.4 + Math.random() * 2.1,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    return {
+      type,
+      matrix,
+      hex: def.hex,
+      rgb: def.rgb,
+      fishColor: def.fishColor,
+      x: Math.floor((COLS - matrix[0].length) / 2),
+      y: type === 'I' ? -1 : 0,
+      sloshAngle: 0,
+      sloshVel: 0,
+      fishes,
+      bubbles
+    };
+  }
+
+  function refillBag() {
+    const copy = PIECE_TYPES.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    bag.push(...copy);
+  }
+
+  function pullFromQueue() {
+    while (bag.length < 7) refillBag();
+    while (nextQueue.length < 4) {
+      nextQueue.push(createAquaPiece(bag.shift()));
+    }
+    return nextQueue.shift();
+  }
+
+  function collides(matrix, px, py) {
+    for (let r = 0; r < matrix.length; r++) {
+      for (let c = 0; c < matrix[r].length; c++) {
+        if (!matrix[r][c]) continue;
+        const wx = px + c;
+        const wy = py + r;
+        if (wx < 0 || wx >= COLS || wy >= ROWS) return true;
+        if (wy >= 0 && board[wy][wx]) return true;
+      }
+    }
+    return false;
+  }
+
+  function getGhostY(piece) {
+    let gy = piece.y;
+    while (!collides(piece.matrix, piece.x, gy + 1)) {
+      gy++;
+    }
+    return gy;
+  }
+
+  function addScore(points, popupX = null, popupY = null, label = null, color = '#00f0ff') {
+    if (points <= 0) return;
+    score += points;
+    scoreEl.textContent = score.toLocaleString('ru-RU');
+    pulseHudNum(scoreEl);
+
+    if (popupX !== null && popupY !== null) {
+      popups.push({
+        x: popupX,
+        y: popupY,
+        vy: -42,
+        life: 1.15,
+        maxLife: 1.15,
+        text: label ? `${label} +${points}` : `+${points}`,
+        color
+      });
+    }
+
+    // Проверка рубежей каждые 100 очков
+    const currentMilestone = AquaTrisLogic.milestoneFor(score);
+    if (currentMilestone >= 100 && currentMilestone > lastMilestone) {
+      lastMilestone = currentMilestone;
+      showBanner(`⚡ РУБЕЖ ${currentMilestone} ОЧКОВ!`, 'cyan');
+      triggerBgPulse('#00f0ff', 1.1);
+      shockwaves.push({
+        x: (COLS * cellSize) * 0.5,
+        y: (ROWS * cellSize) * 0.45,
+        r: 12,
+        maxR: COLS * cellSize * 0.85,
+        color: '#00f0ff',
+        alpha: 0.85
+      });
+      AquaAudio.milestone();
+    }
+
+    // Проверка побития рекордов
+    if (!celebratedGlobal && runStartGlobal > 0 && score > runStartGlobal) {
+      celebratedGlobal = true;
+      celebratedPersonal = true;
+      showBanner('👑 НОВЫЙ МИРОВОЙ РЕКОРД!', 'gold');
+      triggerBgPulse('#ffe94d', 1.5);
+      spawnFireworkBurst((COLS * cellSize) * 0.5, (ROWS * cellSize) * 0.32, '#ffe94d');
+      AquaAudio.record();
+      pulseHudNum(globalEl);
+    } else if (!celebratedPersonal && runStartBest > 0 && score > runStartBest) {
+      celebratedPersonal = true;
+      showBanner('🏆 НОВЫЙ ЛИЧНЫЙ РЕКОРД!', 'gold');
+      triggerBgPulse('#ffe94d', 1.3);
+      spawnFireworkBurst((COLS * cellSize) * 0.5, (ROWS * cellSize) * 0.35, '#00ff88');
+      AquaAudio.record();
+      pulseHudNum(bestEl);
+    }
+
+    refreshHudRecords();
+  }
+
+  function updateSurgeUI() {
+    const pct = Math.min(100, Math.round(surgeCharge));
+    surgeValEl.textContent = `${pct}%`;
+    surgeFillEl.style.width = `${pct}%`;
+    const ready = pct >= 100;
+    surgeBtn.classList.toggle('ready', ready);
+    surgeBtn.textContent = ready ? '⚡ ЗАЛП ГОТОВ [F]' : '🫧 АКВА-ВЫСТРЕЛ';
+    if (surgeBtnMob) {
+      surgeBtnMob.classList.toggle('ready', ready);
+      surgeBtnMob.textContent = ready ? '⚡ ЗАЛП!' : `🫧 ${pct}%`;
+    }
+  }
+
+  function chargeSurge(amount) {
+    surgeCharge = Math.min(100, surgeCharge + amount);
+    updateSurgeUI();
+  }
+
+  function spawnFireworkBurst(cx, cy, hexColor) {
+    for (let i = 0; i < 28; i++) {
+      const ang = (Math.PI * 2 * i) / 28 + Math.random() * 0.2;
+      const spd = 65 + Math.random() * 145;
+      particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 30,
+        size: 2.5 + Math.random() * 3.5,
+        color: i % 2 === 0 ? hexColor : '#ffffff',
+        kind: 'spark',
+        life: 0.75 + Math.random() * 0.35,
+        maxLife: 1.1
+      });
+    }
+  }
+
+  function spawnSplashAtCell(col, row, hexColor, count = 10) {
+    const cx = (col + 0.5) * cellSize;
+    const cy = (row + 0.5) * cellSize;
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * Math.random();
+      const spd = 35 + Math.random() * 115;
+      particles.push({
+        x: cx + (Math.random() - 0.5) * cellSize * 0.8,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 25,
+        size: 2 + Math.random() * 3.2,
+        color: hexColor,
+        kind: i % 3 === 0 ? 'shard' : 'drop',
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 9,
+        life: 0.45 + Math.random() * 0.4,
+        maxLife: 0.85
+      });
+    }
+  }
+
+  function spawnNextPiece() {
+    activePiece = pullFromQueue();
+    canHold = true;
+    dropTimer = 0;
+    lockTimer = 0;
+    lockMoves = 0;
+
+    if (collides(activePiece.matrix, activePiece.x, activePiece.y)) {
+      triggerGameOver();
+    }
+  }
+
+  function moveHorizontal(dx) {
+    if (state !== 'playing' || !activePiece) return false;
+    if (!collides(activePiece.matrix, activePiece.x + dx, activePiece.y)) {
+      activePiece.x += dx;
+      activePiece.sloshVel += dx * 4.2;
+      if (collides(activePiece.matrix, activePiece.x, activePiece.y + 1) && lockMoves < 12) {
+        lockTimer = 0;
+        lockMoves++;
+      }
+      AquaAudio.move();
+      return true;
+    }
+    return false;
+  }
+
+  function rotateActive(dir = 1) {
+    if (state !== 'playing' || !activePiece) return false;
+    const oldM = activePiece.matrix;
+    const rows = oldM.length;
+    const cols = oldM[0].length;
+    const rotated = AquaTrisLogic.rotateMatrix(oldM, dir);
+
+    const kicks = [
+      [0, 0], [-1, 0], [1, 0], [0, -1],
+      [-2, 0], [2, 0], [-1, -1], [1, -1], [0, -2]
+    ];
+
+    for (const [kx, ky] of kicks) {
+      if (!collides(rotated, activePiece.x + kx, activePiece.y + ky)) {
+        activePiece.matrix = rotated;
+        activePiece.x += kx;
+        activePiece.y += ky;
+        activePiece.sloshVel += dir * 5.5;
+
+        // Поворачиваем координаты рыбок вместе с водяной камерой фигуры
+        for (const f of activePiece.fishes) {
+          const mapCoord = (pt) => dir >= 0
+            ? { r: pt.c, c: rows - 1 - pt.r }
+            : { r: cols - 1 - pt.c, c: pt.r };
+          f.from = mapCoord(f.from);
+          f.to = mapCoord(f.to);
+          f.facing = f.to.c >= f.from.c ? 1 : -1;
+        }
+
+        if (collides(activePiece.matrix, activePiece.x, activePiece.y + 1) && lockMoves < 12) {
+          lockTimer = 0;
+          lockMoves++;
+        }
+        AquaAudio.rotate();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function softDropStep() {
+    if (state !== 'playing' || !activePiece) return false;
+    if (!collides(activePiece.matrix, activePiece.x, activePiece.y + 1)) {
+      activePiece.y += 1;
+      dropTimer = 0;
+      addScore(AquaTrisLogic.softDropPoints(1));
+      AquaAudio.softDrop();
+      return true;
+    }
+    return false;
+  }
+
+  function hardDrop() {
+    if (state !== 'playing' || !activePiece) return;
+    let dropped = 0;
+    const startY = activePiece.y;
+    while (!collides(activePiece.matrix, activePiece.x, activePiece.y + 1)) {
+      activePiece.y++;
+      dropped++;
+    }
+
+    // Пузырьковый шлейф при стремительном погружении
+    const occ = getOccupiedCells(activePiece.matrix);
+    for (const cell of occ) {
+      const wx = (activePiece.x + cell.c + 0.5) * cellSize;
+      for (let s = startY + cell.r; s <= activePiece.y + cell.r; s += 2) {
+        if (s < 0) continue;
+        particles.push({
+          x: wx + (Math.random() - 0.5) * cellSize * 0.5,
+          y: (s + 0.5) * cellSize,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -35 - Math.random() * 40,
+          size: 2 + Math.random() * 2.8,
+          color: activePiece.hex,
+          kind: 'bubble',
+          life: 0.5 + Math.random() * 0.35,
+          maxLife: 0.85
+        });
+      }
+    }
+
+    const pts = AquaTrisLogic.hardDropPoints(dropped);
+    if (pts > 0) {
+      addScore(
+        pts,
+        (activePiece.x + activePiece.matrix[0].length * 0.5) * cellSize,
+        Math.max(24, (activePiece.y + 0.5) * cellSize),
+        null,
+        '#00f0ff'
+      );
+    }
+
+    screenShake = Math.min(7, 2.5 + dropped * 0.18);
+    AquaAudio.hardDrop();
+    lockActivePiece(true);
+  }
+
+  function swapHold() {
+    if (state !== 'playing' || !activePiece || !canHold) return;
+    const currentType = activePiece.type;
+    if (!holdPiece) {
+      holdPiece = createAquaPiece(currentType);
+      activePiece = pullFromQueue();
+    } else {
+      const prevHoldType = holdPiece.type;
+      holdPiece = createAquaPiece(currentType);
+      activePiece = createAquaPiece(prevHoldType);
+    }
+    canHold = false;
+    dropTimer = 0;
+    lockTimer = 0;
+    lockMoves = 0;
+    AquaAudio.hold();
+  }
+
+  function fireGoldenTorpedo(originX, originY) {
+    // Находим самую высокую занятую клетку на поле для прицельного выстрела
+    let target = null;
+    for (let r = 0; r < ROWS; r++) {
+      const candidates = [];
+      for (let c = 0; c < COLS; c++) {
+        if (board[r][c]) candidates.push({ r, c });
+      }
+      if (candidates.length > 0) {
+        target = candidates[Math.floor(Math.random() * candidates.length)];
+        break;
+      }
+    }
+    if (!target) return;
+
+    torpedoes.push({
+      x: originX,
+      y: originY,
+      tx: (target.c + 0.5) * cellSize,
+      ty: (target.r + 0.5) * cellSize,
+      targetR: target.r,
+      targetC: target.c,
+      progress: 0,
+      color: '#ffe94d'
+    });
+    AquaAudio.shot();
+  }
+
+  // Активация заряженного Гидро-Залпа [F] — серия выстрелов по верхним завалам
+  function activateHydroSurge() {
+    if (state !== 'playing' || surgeCharge < 100) return;
+    surgeCharge = 0;
+    updateSurgeUI();
+
+    const targets = [];
+    for (let r = 0; r < ROWS && targets.length < 4; r++) {
+      for (let c = 0; c < COLS && targets.length < 4; c++) {
+        if (board[r][c]) targets.push({ r, c });
+      }
+    }
+
+    showBanner('🫧 ГИДРО-ЗАЛП АКТИВИРОВАН!', 'magenta');
+    triggerBgPulse('#ff00d4', 1.25);
+    AquaAudio.shot();
+
+    if (targets.length === 0) {
+      addScore(80, (COLS * cellSize) * 0.5, (ROWS * cellSize) * 0.5, '🫧 ЧИСТЫЙ ОКЕАН', '#00ff88');
+      return;
+    }
+
+    targets.forEach((t, idx) => {
+      const fromLeft = idx % 2 === 0;
+      torpedoes.push({
+        x: fromLeft ? 4 : COLS * cellSize - 4,
+        y: ROWS * cellSize - 12,
+        tx: (t.c + 0.5) * cellSize,
+        ty: (t.r + 0.5) * cellSize,
+        targetR: t.r,
+        targetC: t.c,
+        progress: -idx * 0.14,
+        color: fromLeft ? '#00f0ff' : '#ff00d4'
+      });
+    });
+  }
+
+  function lockActivePiece(fromHardDrop = false) {
+    if (!activePiece) return;
+    const p = activePiece;
+    const worldCells = [];
+
+    for (let r = 0; r < p.matrix.length; r++) {
+      for (let c = 0; c < p.matrix[r].length; c++) {
+        if (!p.matrix[r][c]) continue;
+        const wx = p.x + c;
+        const wy = p.y + r;
+        if (wy < 0) {
+          triggerGameOver();
+          return;
+        }
+        worldCells.push({ r: wy, c: wx, localR: r, localC: c });
+      }
+    }
+
+    for (const wc of worldCells) {
+      board[wc.r][wc.c] = {
+        type: p.type,
+        hex: p.hex,
+        rgb: p.rgb,
+        fish: null,
+        bubbles: [
+          { x: 0.25 + Math.random() * 0.5, y: Math.random(), r: 1.4 + Math.random() * 1.6, spd: 0.4 + Math.random() * 0.4 },
+          { x: 0.2 + Math.random() * 0.6, y: Math.random(), r: 1.2 + Math.random() * 1.5, spd: 0.35 + Math.random() * 0.4 }
+        ],
+        waveOffset: Math.random() * Math.PI * 2
+      };
+      if (fromHardDrop) {
+        spawnSplashAtCell(wc.c, wc.r, p.hex, 4);
+      }
+    }
+
+    // Переносим каждую рыбку из активной фигуры в её водную ячейку на доске
+    p.fishes.forEach((f, idx) => {
+      const currLocalR = Math.round(f.from.r + (f.to.r - f.from.r) * f.t);
+      const currLocalC = Math.round(f.from.c + (f.to.c - f.from.c) * f.t);
+      const targetCell =
+        worldCells.find(w => w.localR === currLocalR && w.localC === currLocalC) ||
+        worldCells[idx % worldCells.length];
+      if (targetCell && board[targetCell.r][targetCell.c]) {
+        board[targetCell.r][targetCell.c].fish = {
+          offsetX: 0.5,
+          dir: f.facing || 1,
+          color: f.color,
+          golden: f.golden,
+          phase: f.phase
+        };
+      }
+    });
+
+    // Проверяем водное слияние с соседними блоками того же цвета
+    let sameColorLinks = 0;
+    for (const wc of worldCells) {
+      const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      for (const [dr, dc] of dirs) {
+        const nr = wc.r + dr;
+        const nc = wc.c + dc;
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+          const isOwn = worldCells.some(o => o.r === nr && o.c === nc);
+          if (!isOwn && board[nr][nc] && board[nr][nc].type === p.type) {
+            sameColorLinks++;
+          }
+        }
+      }
+    }
+    if (sameColorLinks >= 2) {
+      const mergeCenter = worldCells[0];
+      addScore(
+        15 * (sameColorLinks - 1),
+        (mergeCenter.c + 0.5) * cellSize,
+        (mergeCenter.r + 0.3) * cellSize,
+        '💧 СЛИЯНИЕ',
+        p.hex
+      );
+    }
+
+    if (!fromHardDrop) AquaAudio.lock();
+    chargeSurge(20);
+
+    // Проверка заполненных линий
+    const fullRows = [];
+    for (let r = 0; r < ROWS; r++) {
+      if (board[r].every(cell => cell !== null)) {
+        fullRows.push(r);
+      }
+    }
+
+    if (fullRows.length > 0) {
+      clearCompletedRows(fullRows);
+    } else {
+      combo = -1;
+      comboEl.textContent = 'x0';
+    }
+
+    spawnNextPiece();
+  }
+
+  function clearCompletedRows(fullRows) {
+    const count = fullRows.length;
+    combo++;
+    lines += count;
+    level = AquaTrisLogic.levelForLines(lines);
+
+    linesEl.textContent = String(lines);
+    levelEl.textContent = String(level);
+    comboEl.textContent = `x${Math.max(0, combo)}`;
+    pulseHudNum(linesEl);
+    if (combo > 0) pulseHudNum(comboEl);
+
+    let freedNow = 0;
+    let goldenFreed = 0;
+    const goldenOrigins = [];
+
+    // Выстрелы боковых гидро-лазеров и разрушение стеклянных блоков
+    for (const r of fullRows) {
+      const rowY = (r + 0.5) * cellSize;
+      laserShots.push({
+        y: rowY,
+        life: 0.36,
+        maxLife: 0.36,
+        color: count === 4 ? '#ffe94d' : (r % 2 === 0 ? '#00f0ff' : '#ff00d4')
+      });
+
+      for (let c = 0; c < COLS; c++) {
+        const cell = board[r][c];
+        if (!cell) continue;
+        spawnSplashAtCell(c, r, cell.hex, 7);
+
+        if (cell.fish) {
+          freedNow++;
+          rescuedFish++;
+          const fx = (c + 0.5) * cellSize;
+          const fy = (r + 0.5) * cellSize;
+          const goRight = c >= COLS / 2 ? 1 : -1;
+
+          flyingFishes.push({
+            x: fx,
+            y: fy,
+            vx: goRight * (90 + Math.random() * 80),
+            vy: -135 - Math.random() * 70,
+            color: cell.fish.color,
+            golden: cell.fish.golden,
+            life: 1.25
+          });
+
+          // Рыбка выплывает и в фоновый океан
+          const tankRect = gameCanvas.getBoundingClientRect();
+          spawnBgFish({
+            x: tankRect.left + fx,
+            y: tankRect.top + fy,
+            dir: goRight,
+            color: cell.fish.color,
+            golden: cell.fish.golden,
+            size: cell.fish.golden ? 15 : 11
+          });
+
+          if (cell.fish.golden) {
+            goldenFreed++;
+            goldenOrigins.push({ x: fx, y: fy });
+          }
+        }
+      }
+    }
+
+    // Удаляем очищенные строки и сдвигаем воду сверху
+    const rowSet = new Set(fullRows);
+    const remaining = board.filter((_, idx) => !rowSet.has(idx));
+    while (remaining.length < ROWS) {
+      remaining.unshift(Array(COLS).fill(null));
+    }
+    board = remaining;
+
+    // Начисление очков по формуле AquaTrisLogic
+    const lineScore = AquaTrisLogic.scoreForLines(count, level);
+    const midY = (fullRows[0] + 0.5) * cellSize;
+    const names = ['', 'ВОЛНА', 'ДВОЙНАЯ ВОЛНА', 'ТРОЙНОЙ ШТОРМ', '⚡ АКВА-ТЕТРИС!'];
+    addScore(
+      lineScore,
+      (COLS * cellSize) * 0.5,
+      midY,
+      names[Math.min(4, count)],
+      count === 4 ? '#ffe94d' : '#00f0ff'
+    );
+
+    if (combo > 0) {
+      const cBonus = AquaTrisLogic.comboBonus(combo, level);
+      addScore(cBonus, (COLS * cellSize) * 0.5, Math.max(24, midY - 22), `🔥 КОМБО x${combo}`, '#ff2bd6');
+    }
+
+    if (freedNow > 0) {
+      fishEl.textContent = String(rescuedFish);
+      pulseHudNum(fishEl);
+      const regularCount = freedNow - goldenFreed;
+      const fishPts = (regularCount * 50 + goldenFreed * 150) * level;
+      addScore(
+        fishPts,
+        (COLS * cellSize) * 0.5,
+        Math.max(24, midY - 44),
+        goldenFreed > 0 ? `✨ ЗОЛОТАЯ РЫБКА!` : `🐠 РЫБКИ x${freedNow}`,
+        '#ffe94d'
+      );
+      AquaAudio.fishRescue(goldenFreed > 0);
+      chargeSurge(freedNow * 22);
+    }
+
+    chargeSurge(count * 18);
+
+    // Золотые рыбки стреляют торпедами по оставшимся блокам
+    for (const origin of goldenOrigins) {
+      fireGoldenTorpedo(origin.x, origin.y);
+    }
+
+    screenShake = Math.min(11, 3 + count * 2.2);
+    shockwaves.push({
+      x: (COLS * cellSize) * 0.5,
+      y: midY,
+      r: 14,
+      maxR: COLS * cellSize * 0.9,
+      color: count === 4 ? '#ffe94d' : '#00f0ff',
+      alpha: 0.9
+    });
+    triggerBgPulse(count === 4 ? '#ffe94d' : '#ff00d4', 0.9 + count * 0.18);
+    AquaAudio.clear(count, Math.max(0, combo));
+  }
+
+  /* =====================================================================
+     Запуск, Пауза, Конец игры
+     ===================================================================== */
+  function startGame() {
+    AquaAudio.unlock();
+    tryEnterMobileFullscreen();
+
+    loadStats();
+    runStartBest = storedPersonalBest;
+    runStartGlobal = storedGlobalRecord.score || 0;
+    celebratedPersonal = false;
+    celebratedGlobal = false;
+
+    board = createEmptyBoard();
+    bag = [];
+    nextQueue = [];
+    holdPiece = null;
+    canHold = true;
+
+    score = 0;
+    lines = 0;
+    level = 1;
+    combo = -1;
+    rescuedFish = 0;
+    surgeCharge = 0;
+    lastMilestone = 0;
+    screenShake = 0;
+
+    particles.length = 0;
+    shockwaves.length = 0;
+    laserShots.length = 0;
+    torpedoes.length = 0;
+    flyingFishes.length = 0;
+    popups.length = 0;
+
+    scoreEl.textContent = '0';
+    levelEl.textContent = '1';
+    linesEl.textContent = '0';
+    comboEl.textContent = 'x0';
+    fishEl.textContent = '0';
+    updateSurgeUI();
+    refreshHudRecords();
+
+    startOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+
+    state = 'playing';
+    pauseBtn.textContent = '⏸';
+    spawnNextPiece();
+    lastFrameTime = performance.now();
+  }
+
+  function togglePause() {
+    if (state === 'playing') {
+      state = 'paused';
+      pauseOverlay.classList.remove('hidden');
+      pauseBtn.textContent = '▶';
+    } else if (state === 'paused') {
+      state = 'playing';
+      pauseOverlay.classList.add('hidden');
+      pauseBtn.textContent = '⏸';
+      lastFrameTime = performance.now();
+    }
+  }
+
+  function triggerGameOver() {
+    if (state === 'gameover') return;
+    state = 'gameover';
+    AquaAudio.gameOver();
+
+    const isNewBest = score > runStartBest && score > 0;
+    const bestShown = Math.max(storedPersonalBest, score);
+
+    document.getElementById('overBadge').textContent = isNewBest ? '🏆 НОВЫЙ РЕКОРД УСТАНОВЛЕН!' : 'РЕЗЕРВУАР ПЕРЕПОЛНЕН';
+    document.getElementById('overTitle').textContent = isNewBest ? 'НОВЫЙ РЕКОРД!' : 'ИГРА ОКОНЧЕНА';
+    document.getElementById('finalScoreVal').textContent = score.toLocaleString('ru-RU');
+    document.getElementById('finalBestVal').textContent = bestShown.toLocaleString('ru-RU');
+    document.getElementById('finalLinesVal').textContent = `${lines} / ${level}`;
+    document.getElementById('finalFishVal').textContent = String(rescuedFish);
+
+    gameOverOverlay.classList.remove('hidden');
+    onGameOver(score);
+  }
+
+  /* =====================================================================
+     Управление: Клавиатура, Мышь и Мобильные жесты
+     ===================================================================== */
+  document.getElementById('startBtn').addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    startGame();
+  });
+  document.getElementById('resumeBtn').addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    if (state === 'paused') togglePause();
+  });
+  document.getElementById('restartFromPauseBtn').addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    startGame();
+  });
+  document.getElementById('retryBtn').addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    startGame();
+  });
+  pauseBtn.addEventListener('click', () => {
+    pauseBtn.blur();
+    if (state === 'playing' || state === 'paused') togglePause();
+  });
+  document.getElementById('holdBoxBtn').addEventListener('click', swapHold);
+  document.getElementById('mobileHoldTap').addEventListener('click', swapHold);
+  surgeBtn.addEventListener('click', () => {
+    surgeBtn.blur();
+    activateHydroSurge();
+  });
+  surgeBtnMob?.addEventListener('click', () => {
+    surgeBtnMob.blur();
+    activateHydroSurge();
+  });
+
+  // Обработка клавиатуры (включая плавный автоповтор DAS/ARR)
+  const heldDir = { left: false, right: false, down: false, dir: 0, das: 0, arr: 0 };
+
+  window.addEventListener('keydown', (e) => {
+    const key = e.key;
+    const code = e.code;
+
+    // Звук [M]
+    if (!e.repeat && (code === 'KeyM' || key === 'm' || key === 'M' || key === 'ь' || key === 'Ь')) {
+      AquaAudio.toggleMute();
+      syncSoundBtn();
+      return;
+    }
+
+    // Пауза [P / Esc]
+    if (!e.repeat && (code === 'KeyP' || key === 'p' || key === 'P' || key === 'з' || key === 'З' || key === 'Escape')) {
+      if (state === 'playing' || state === 'paused') {
+        e.preventDefault();
+        togglePause();
+      }
+      return;
+    }
+
+    if (state !== 'playing') return;
+
+    if (key === 'ArrowLeft' || code === 'KeyA' || key === 'a' || key === 'A' || key === 'ф' || key === 'Ф') {
+      e.preventDefault();
+      if (!e.repeat) {
+        moveHorizontal(-1);
+        heldDir.left = true;
+        heldDir.dir = -1;
+        heldDir.das = 0.16;
+        heldDir.arr = 0;
+      }
+    } else if (key === 'ArrowRight' || code === 'KeyD' || key === 'd' || key === 'D' || key === 'в' || key === 'В') {
+      e.preventDefault();
+      if (!e.repeat) {
+        moveHorizontal(1);
+        heldDir.right = true;
+        heldDir.dir = 1;
+        heldDir.das = 0.16;
+        heldDir.arr = 0;
+      }
+    } else if (key === 'ArrowDown' || code === 'KeyS' || key === 's' || key === 'S' || key === 'ы' || key === 'Ы') {
+      e.preventDefault();
+      if (!e.repeat) {
+        softDropStep();
+        heldDir.down = true;
+      }
+    } else if (key === 'ArrowUp' || code === 'KeyW' || code === 'KeyX' || key === 'w' || key === 'W' || key === 'ц' || key === 'Ц') {
+      e.preventDefault();
+      if (!e.repeat) rotateActive(1);
+    } else if (code === 'KeyZ' || key === 'z' || key === 'Z' || key === 'я' || key === 'Я' || key === 'Control') {
+      e.preventDefault();
+      if (!e.repeat) rotateActive(-1);
+    } else if (code === 'Space' || key === ' ') {
+      e.preventDefault();
+      if (!e.repeat) hardDrop();
+    } else if (code === 'KeyC' || key === 'c' || key === 'C' || key === 'с' || key === 'С' || key === 'Shift') {
+      e.preventDefault();
+      if (!e.repeat) swapHold();
+    } else if (code === 'KeyF' || code === 'KeyE' || key === 'f' || key === 'F' || key === 'а' || key === 'А') {
+      e.preventDefault();
+      if (!e.repeat) activateHydroSurge();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const key = e.key;
+    const code = e.code;
+    if (key === 'ArrowLeft' || code === 'KeyA' || key === 'a' || key === 'A' || key === 'ф' || key === 'Ф') {
+      heldDir.left = false;
+      heldDir.dir = heldDir.right ? 1 : 0;
+    } else if (key === 'ArrowRight' || code === 'KeyD' || key === 'd' || key === 'D' || key === 'в' || key === 'В') {
+      heldDir.right = false;
+      heldDir.dir = heldDir.left ? -1 : 0;
+    } else if (key === 'ArrowDown' || code === 'KeyS' || key === 's' || key === 'S' || key === 'ы' || key === 'Ы') {
+      heldDir.down = false;
+    }
+  });
+
+  // Мобильные кнопки
+  document.getElementById('mobilePad').addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn || state !== 'playing') return;
+    e.preventDefault();
+    const act = btn.dataset.act;
+    if (act === 'left') moveHorizontal(-1);
+    else if (act === 'right') moveHorizontal(1);
+    else if (act === 'rotate') rotateActive(1);
+    else if (act === 'down') softDropStep();
+    else if (act === 'drop') hardDrop();
+    else if (act === 'hold') swapHold();
+  });
+
+  // Жесты свайпов и перетаскивания прямо на игровом поле
+  let touchState = null;
+  const tankShell = document.getElementById('tankShell');
+
+  tankShell.addEventListener('touchstart', (e) => {
+    if (state !== 'playing' || e.touches.length === 0) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    touchState = {
+      startX: t.clientX,
+      startY: t.clientY,
+      lastColX: t.clientX,
+      lastRowY: t.clientY,
+      startTime: performance.now(),
+      moved: false
+    };
+  }, { passive: false });
+
+  tankShell.addEventListener('touchmove', (e) => {
+    if (state !== 'playing' || !touchState || e.touches.length === 0) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    const stepX = Math.max(20, cellSize * 0.92);
+    const stepY = Math.max(22, cellSize * 0.95);
+
+    const dx = t.clientX - touchState.lastColX;
+    if (Math.abs(dx) >= stepX) {
+      const steps = Math.trunc(dx / stepX);
+      for (let i = 0; i < Math.abs(steps); i++) {
+        moveHorizontal(steps > 0 ? 1 : -1);
+      }
+      touchState.lastColX += steps * stepX;
+      touchState.moved = true;
+    }
+
+    const dy = t.clientY - touchState.lastRowY;
+    if (dy >= stepY) {
+      const steps = Math.trunc(dy / stepY);
+      for (let i = 0; i < steps; i++) {
+        softDropStep();
+      }
+      touchState.lastRowY += steps * stepY;
+      touchState.moved = true;
+    }
+  }, { passive: false });
+
+  tankShell.addEventListener('touchend', (e) => {
+    if (state !== 'playing' || !touchState) return;
+    e.preventDefault();
+    const ct = e.changedTouches[0];
+    const totalDx = ct.clientX - touchState.startX;
+    const totalDy = ct.clientY - touchState.startY;
+    const elapsed = Math.max(1, performance.now() - touchState.startTime);
+    const velY = totalDy / elapsed;
+
+    if (totalDy > 52 && velY > 0.52 && Math.abs(totalDy) > Math.abs(totalDx) * 1.4) {
+      hardDrop();
+    } else if (totalDy < -55 && Math.abs(totalDy) > Math.abs(totalDx) * 1.4) {
+      swapHold();
+    } else if (!touchState.moved && Math.hypot(totalDx, totalDy) < 16 && elapsed < 280) {
+      rotateActive(1);
+    }
+    touchState = null;
+  }, { passive: false });
+
+  /* =====================================================================
+     Отрисовка прозрачных водных фигур, рыбок, пузырьков и эффектов
+     ===================================================================== */
+  function drawUnifiedAquaPiece(context, piece, offsetX, offsetY, cs, time, alphaScale = 1) {
+    const cells = [];
+    let minC = Infinity, maxC = -Infinity, minR = Infinity, maxR = -Infinity;
+
+    for (let r = 0; r < piece.matrix.length; r++) {
+      for (let c = 0; c < piece.matrix[r].length; c++) {
+        if (!piece.matrix[r][c]) continue;
+        cells.push({ r, c });
+        if (c < minC) minC = c;
+        if (c > maxC) maxC = c;
+        if (r < minR) minR = r;
+        if (r > maxR) maxR = r;
+      }
+    }
+    if (cells.length === 0) return;
+
+    const [cr, cg, cb] = piece.rgb;
+    const boxX = offsetX + minC * cs;
+    const boxY = offsetY + minR * cs;
+    const boxW = (maxC - minC + 1) * cs;
+    const boxH = (maxR - minR + 1) * cs;
+
+    // 1. Внутренняя заливка с клиппингом по объединённому силуэту стеклянной фигуры
+    context.save();
+    context.globalAlpha = alphaScale;
+    context.beginPath();
+    for (const cell of cells) {
+      const rx = offsetX + cell.c * cs;
+      const ry = offsetY + cell.r * cs;
+      context.rect(rx, ry, cs, cs);
+    }
+    context.clip();
+
+    // Лёгкий стеклянный фон камеры
+    context.fillStyle = `rgba(${cr}, ${cg}, ${cb}, 0.13)`;
+    context.fillRect(boxX, boxY, boxW, boxH);
+
+    // Колышущаяся цветная полупрозрачная вода внутри фигуры
+    const surfaceBase = boxY + cs * 0.17;
+    const tilt = Math.max(-cs * 0.35, Math.min(cs * 0.35, piece.sloshAngle * cs * 0.22));
+
+    const waterGrad = context.createLinearGradient(boxX, surfaceBase, boxX, boxY + boxH);
+    waterGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0.56)`);
+    waterGrad.addColorStop(0.55, `rgba(${cr}, ${cg}, ${cb}, 0.36)`);
+    waterGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0.5)`);
+
+    context.fillStyle = waterGrad;
+    context.beginPath();
+    const steps = 16;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const wx = boxX + u * boxW;
+      const wave = Math.sin(u * Math.PI * 3 + time * 5.2) * (cs * 0.075);
+      const wy = surfaceBase + (u - 0.5) * 2 * tilt + wave;
+      if (i === 0) context.moveTo(wx, wy);
+      else context.lineTo(wx, wy);
+    }
+    context.lineTo(boxX + boxW + 2, boxY + boxH + 2);
+    context.lineTo(boxX - 2, boxY + boxH + 2);
+    context.closePath();
+    context.fill();
+
+    // Светящийся мениск воды на поверхности
+    context.strokeStyle = `rgba(255, 255, 255, 0.72)`;
+    context.lineWidth = 1.6;
+    context.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const wx = boxX + u * boxW;
+      const wave = Math.sin(u * Math.PI * 3 + time * 5.2) * (cs * 0.075);
+      const wy = surfaceBase + (u - 0.5) * 2 * tilt + wave;
+      if (i === 0) context.moveTo(wx, wy);
+      else context.lineTo(wx, wy);
+    }
+    context.stroke();
+
+    // Пузырьки внутри фигуры
+    for (const b of piece.bubbles) {
+      const bx = boxX + (b.u + Math.sin(time * 3 + b.phase) * 0.05) * boxW;
+      const by = boxY + cs * 0.22 + (1 - b.v) * (boxH - cs * 0.28);
+      context.strokeStyle = 'rgba(255, 255, 255, 0.68)';
+      context.lineWidth = 1.1;
+      context.beginPath();
+      context.arc(bx, by, b.r * (cs / 28), 0, Math.PI * 2);
+      context.stroke();
+    }
+
+    // Живые рыбки, плавающие сквозь соединённые секции фигуры
+    for (const f of piece.fishes) {
+      const lc = f.from.c + (f.to.c - f.from.c) * f.t;
+      const lr = f.from.r + (f.to.r - f.from.r) * f.t;
+      const fx = offsetX + (lc + 0.5) * cs;
+      const fy = offsetY + (lr + 0.56) * cs + Math.sin(time * 6 + f.phase) * (cs * 0.05);
+      drawVectorFish(context, fx, fy, cs * 0.31, f.facing, f.color, f.golden, time + f.phase);
+    }
+
+    context.restore();
+
+    // 2. Внешние неоновые стеклянные грани и блики преломления
+    const hasCell = (r, c) => cells.some(cell => cell.r === r && cell.c === c);
+    context.save();
+    context.globalAlpha = alphaScale;
+
+    for (const cell of cells) {
+      const x = offsetX + cell.c * cs;
+      const y = offsetY + cell.r * cs;
+
+      // Тонкий внутренний шов стекла
+      context.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      context.lineWidth = 0.8;
+      context.strokeRect(x + 0.5, y + 0.5, cs - 1, cs - 1);
+
+      // Диагональный стеклянный блик
+      context.fillStyle = 'rgba(255, 255, 255, 0.11)';
+      context.beginPath();
+      context.moveTo(x + 3, y + 3);
+      context.lineTo(x + cs * 0.48, y + 3);
+      context.lineTo(x + 3, y + cs * 0.48);
+      context.closePath();
+      context.fill();
+
+      // Внешний контур резервуара
+      context.strokeStyle = piece.hex;
+      context.lineWidth = 2.2;
+      context.beginPath();
+      if (!hasCell(cell.r - 1, cell.c)) { context.moveTo(x, y + 1); context.lineTo(x + cs, y + 1); }
+      if (!hasCell(cell.r + 1, cell.c)) { context.moveTo(x, y + cs - 1); context.lineTo(x + cs, y + cs - 1); }
+      if (!hasCell(cell.r, cell.c - 1)) { context.moveTo(x + 1, y); context.lineTo(x + 1, y + cs); }
+      if (!hasCell(cell.r, cell.c + 1)) { context.moveTo(x + cs - 1, y); context.lineTo(x + cs - 1, y + cs); }
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  function drawGhostPiece(piece) {
+    const gy = getGhostY(piece);
+    if (gy === piece.y) return;
+    const cells = getOccupiedCells(piece.matrix);
+    const hasCell = (r, c) => cells.some(cell => cell.r === r && cell.c === c);
+    const [cr, cg, cb] = piece.rgb;
+
+    ctx.save();
+    for (const cell of cells) {
+      const wy = gy + cell.r;
+      if (wy < 0) continue;
+      const x = (piece.x + cell.c) * cellSize;
+      const y = wy * cellSize;
+
+      ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, 0.08)`;
+      ctx.fillRect(x, y, cellSize, cellSize);
+
+      ctx.strokeStyle = `rgba(${cr}, ${cg}, ${cb}, 0.48)`;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      if (!hasCell(cell.r - 1, cell.c)) { ctx.moveTo(x, y + 1); ctx.lineTo(x + cellSize, y + 1); }
+      if (!hasCell(cell.r + 1, cell.c)) { ctx.moveTo(x, y + cellSize - 1); ctx.lineTo(x + cellSize, y + cellSize - 1); }
+      if (!hasCell(cell.r, cell.c - 1)) { ctx.moveTo(x + 1, y); ctx.lineTo(x + 1, y + cellSize); }
+      if (!hasCell(cell.r, cell.c + 1)) { ctx.moveTo(x + cellSize - 1, y); ctx.lineTo(x + cellSize - 1, y + cellSize); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBoardWaterAndFish(time) {
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = board[r][c];
+        if (!cell) continue;
+        const x = c * cellSize;
+        const y = r * cellSize;
+        const [cr, cg, cb] = cell.rgb;
+        const hasWaterAbove = r > 0 && board[r - 1][c] !== null;
+
+        // Прозрачная толща воды
+        ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, 0.36)`;
+        if (hasWaterAbove) {
+          ctx.fillRect(x, y, cellSize, cellSize);
+        } else {
+          // Верхний блок столба воды имеет живую волну-мениск
+          const surfY = y + cellSize * 0.14;
+          ctx.beginPath();
+          ctx.moveTo(x, surfY + Math.sin(time * 4.5 + c) * 2);
+          ctx.quadraticCurveTo(
+            x + cellSize * 0.5,
+            surfY + Math.cos(time * 4.5 + c + cell.waveOffset) * 2.5,
+            x + cellSize,
+            surfY + Math.sin(time * 4.5 + c + 1) * 2
+          );
+          ctx.lineTo(x + cellSize, y + cellSize);
+          ctx.lineTo(x, y + cellSize);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(x, surfY + Math.sin(time * 4.5 + c) * 2);
+          ctx.quadraticCurveTo(
+            x + cellSize * 0.5,
+            surfY + Math.cos(time * 4.5 + c + cell.waveOffset) * 2.5,
+            x + cellSize,
+            surfY + Math.sin(time * 4.5 + c + 1) * 2
+          );
+          ctx.stroke();
+        }
+
+        // Пузырьки в заблокированной ячейке
+        for (const b of cell.bubbles) {
+          const bx = x + b.x * cellSize + Math.sin(time * 3 + b.y * 6) * 1.5;
+          const by = y + (1 - b.y) * (cellSize - 5) + 3;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Стеклянный блик
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+        ctx.fillRect(x + 2, y + 2, cellSize * 0.35, 3);
+
+        // Стенки резервуара (одноцветные соседи сливаются в общий аквариум!)
+        const sameTop = r > 0 && board[r - 1][c]?.type === cell.type;
+        const sameBot = r < ROWS - 1 && board[r + 1][c]?.type === cell.type;
+        const sameLeft = c > 0 && board[r][c - 1]?.type === cell.type;
+        const sameRight = c < COLS - 1 && board[r][c + 1]?.type === cell.type;
+
+        ctx.strokeStyle = cell.hex;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (!sameTop)   { ctx.moveTo(x, y + 1); ctx.lineTo(x + cellSize, y + 1); }
+        if (!sameBot)   { ctx.moveTo(x, y + cellSize - 1); ctx.lineTo(x + cellSize, y + cellSize - 1); }
+        if (!sameLeft)  { ctx.moveTo(x + 1, y); ctx.lineTo(x + 1, y + cellSize); }
+        if (!sameRight) { ctx.moveTo(x + cellSize - 1, y); ctx.lineTo(x + cellSize - 1, y + cellSize); }
+        ctx.stroke();
+      }
+    }
+
+    // Отрисовка рыбок в заблокированных резервуарах поверх швов
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = board[r][c];
+        if (!cell || !cell.fish) continue;
+        const f = cell.fish;
+        const fx = (c + f.offsetX) * cellSize;
+        const fy = (r + 0.56) * cellSize + Math.sin(time * 5 + f.phase) * 1.6;
+        drawVectorFish(ctx, fx, fy, cellSize * 0.3, f.dir, f.color, f.golden, time + f.phase);
+      }
+    }
+  }
+
+  function drawMiniPreview(context, w, h, pieces, maxCount, cs, time) {
+    context.clearRect(0, 0, w, h);
+    if (!pieces || pieces.length === 0) return;
+
+    const slotH = h / maxCount;
+    for (let i = 0; i < Math.min(maxCount, pieces.length); i++) {
+      const p = pieces[i];
+      if (!p) continue;
+      const cells = getOccupiedCells(p.matrix);
+      let minC = 99, maxC = -99, minR = 99, maxR = -99;
+      for (const cell of cells) {
+        if (cell.c < minC) minC = cell.c;
+        if (cell.c > maxC) maxC = cell.c;
+        if (cell.r < minR) minR = cell.r;
+        if (cell.r > maxR) maxR = cell.r;
+      }
+      const pw = (maxC - minC + 1) * cs;
+      const ph = (maxR - minR + 1) * cs;
+      const ox = (w - pw) * 0.5 - minC * cs;
+      const oy = i * slotH + (slotH - ph) * 0.5 - minR * cs;
+      drawUnifiedAquaPiece(context, p, ox, oy, cs, time, canHold || pieces !== holdPreviewArr ? 1 : 0.45);
+    }
+  }
+  const holdPreviewArr = [null];
+
+  // Демо-превью прозрачной фигуры с рыбками на стартовой заставке
+  const splashDemoPiece = createAquaPiece('T');
+  splashDemoPiece.fishes = [
+    { from: { r: 1, c: 0 }, to: { r: 1, c: 1 }, t: 0.2, speed: 1.0, facing: 1, golden: false, color: '#00ff88', phase: 0 },
+    { from: { r: 1, c: 2 }, to: { r: 1, c: 1 }, t: 0.4, speed: 1.15, facing: -1, golden: true, color: '#ffe94d', phase: 2 }
+  ];
+
+  function stepPieceInternals(piece, dt) {
+    if (!piece) return;
+    // Пружинная физика плескания воды
+    piece.sloshVel += (-18 * piece.sloshAngle - 4.8 * piece.sloshVel) * dt;
+    piece.sloshAngle += piece.sloshVel * dt;
+
+    const cells = getOccupiedCells(piece.matrix);
+    for (const b of piece.bubbles) {
+      b.v += b.speed * dt;
+      if (b.v > 1) {
+        b.v = 0;
+        b.u = 0.12 + Math.random() * 0.76;
+      }
+    }
+    for (const f of piece.fishes) {
+      f.t += f.speed * dt;
+      if (f.t >= 1) {
+        const prev = f.from;
+        f.from = f.to;
+        f.to = pickNeighborCell(cells, f.from, prev);
+        f.t = 0;
+        if (f.to.c !== f.from.c) {
+          f.facing = f.to.c > f.from.c ? 1 : -1;
+        }
+      }
+    }
+  }
+
+  /* =====================================================================
+     Главный игровой цикл (60 FPS)
+     ===================================================================== */
+  let lastFrameTime = performance.now();
+
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+    const time = now * 0.001;
+
+    // 1. Живой подводный фон
+    updateAndDrawBg(dt, time);
+
+    // 2. Анимация превью на заставке
+    if (!startOverlay.classList.contains('hidden')) {
+      splashDemoPiece.sloshAngle = Math.sin(time * 2.4) * 0.35;
+      stepPieceInternals(splashDemoPiece, dt);
+      splashCtx.clearRect(0, 0, 250, 106);
+      drawUnifiedAquaPiece(splashCtx, splashDemoPiece, 74, 14, 34, time);
+    }
+
+    // 3. Обновление игровой логики
+    if (state === 'playing') {
+      // Обработка зажатых клавиш влево/вправо/вниз
+      if (heldDir.dir !== 0) {
+        if (heldDir.das > 0) {
+          heldDir.das -= dt;
+        } else {
+          heldDir.arr -= dt;
+          if (heldDir.arr <= 0) {
+            moveHorizontal(heldDir.dir);
+            heldDir.arr = 0.048;
+          }
+        }
+      }
+      if (heldDir.down) {
+        dropTimer += dt * 1000 * 7;
+      }
+
+      if (activePiece) {
+        stepPieceInternals(activePiece, dt);
+
+        const gravMs = AquaTrisLogic.gravityMs(level);
+        dropTimer += dt * 1000;
+        if (dropTimer >= gravMs) {
+          dropTimer %= gravMs;
+          if (!collides(activePiece.matrix, activePiece.x, activePiece.y + 1)) {
+            activePiece.y++;
+          }
+        }
+
+        // Задержка фиксации на дне (Lock Delay)
+        if (collides(activePiece.matrix, activePiece.x, activePiece.y + 1)) {
+          lockTimer += dt * 1000;
+          if (lockTimer >= 460) {
+            lockActivePiece(false);
+          }
+        } else {
+          lockTimer = 0;
+        }
+      }
+
+      // Анимация рыбок и пузырьков внутри заблокированных ячеек (включая плавание между соседними ячейками!)
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = board[r][c];
+          if (!cell) continue;
+          for (const b of cell.bubbles) {
+            b.y += b.spd * dt;
+            if (b.y > 1) b.y = 0;
+          }
+          if (cell.fish) {
+            const f = cell.fish;
+            f.offsetX += f.dir * 0.55 * dt;
+            if (f.offsetX > 0.82) {
+              const rightNeighbor = c < COLS - 1 ? board[r][c + 1] : null;
+              if (rightNeighbor && rightNeighbor.type === cell.type && !rightNeighbor.fish) {
+                f.offsetX = 0.18;
+                rightNeighbor.fish = f;
+                cell.fish = null;
+              } else {
+                f.offsetX = 0.82;
+                f.dir = -1;
+              }
+            } else if (f.offsetX < 0.18) {
+              const leftNeighbor = c > 0 ? board[r][c - 1] : null;
+              if (leftNeighbor && leftNeighbor.type === cell.type && !leftNeighbor.fish) {
+                f.offsetX = 0.82;
+                leftNeighbor.fish = f;
+                cell.fish = null;
+              } else {
+                f.offsetX = 0.18;
+                f.dir = 1;
+              }
+            }
+          }
+        }
+      }
+
+      // Анимация превью следующих фигур и кармана
+      nextQueue.forEach(np => stepPieceInternals(np, dt));
+      if (holdPiece) stepPieceInternals(holdPiece, dt);
+    }
+
+    // 4. Обновление торпед, частиц, лазеров и всплывающих очков
+    for (let i = torpedoes.length - 1; i >= 0; i--) {
+      const tp = torpedoes[i];
+      tp.progress += dt * 2.6;
+      if (tp.progress < 0) continue;
+      if (tp.progress >= 1) {
+        // Попадание торпеды и разрушение блока!
+        const hitCell = board[tp.targetR]?.[tp.targetC];
+        if (hitCell) {
+          spawnSplashAtCell(tp.targetC, tp.targetR, hitCell.hex, 12);
+          if (hitCell.fish) {
+            rescuedFish++;
+            fishEl.textContent = String(rescuedFish);
+            flyingFishes.push({
+              x: tp.tx,
+              y: tp.ty,
+              vx: (Math.random() < 0.5 ? -1 : 1) * 110,
+              vy: -140,
+              color: hitCell.fish.color,
+              golden: hitCell.fish.golden,
+              life: 1.1
+            });
+          }
+          board[tp.targetR][tp.targetC] = null;
+          addScore(45 * level, tp.tx, tp.ty, '💥 ВЗРЫВ', tp.color);
+        }
+        shockwaves.push({
+          x: tp.tx,
+          y: tp.ty,
+          r: 4,
+          maxR: cellSize * 2.4,
+          color: tp.color,
+          alpha: 0.95
+        });
+        screenShake = Math.max(screenShake, 4.5);
+        torpedoes.splice(i, 1);
+      } else {
+        const cx = tp.x + (tp.tx - tp.x) * tp.progress;
+        const cy = tp.y + (tp.ty - tp.y) * tp.progress - Math.sin(tp.progress * Math.PI) * 36;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: (Math.random() - 0.5) * 20,
+          vy: (Math.random() - 0.5) * 20,
+          size: 2.5,
+          color: tp.color,
+          kind: 'spark',
+          life: 0.22,
+          maxLife: 0.22
+        });
+      }
+    }
+
+    for (let i = laserShots.length - 1; i >= 0; i--) {
+      laserShots[i].life -= dt;
+      if (laserShots[i].life <= 0) laserShots.splice(i, 1);
+    }
+
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.r += 260 * dt;
+      sw.alpha -= 1.6 * dt;
+      if (sw.alpha <= 0 || sw.r >= sw.maxR) shockwaves.splice(i, 1);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.kind === 'drop' || pt.kind === 'shard') {
+        pt.vy += 280 * dt;
+      } else if (pt.kind === 'bubble') {
+        pt.vy -= 25 * dt;
+      }
+      if (pt.rot !== undefined) pt.rot += pt.vrot * dt;
+    }
+
+    for (let i = flyingFishes.length - 1; i >= 0; i--) {
+      const ff = flyingFishes[i];
+      ff.life -= dt;
+      ff.x += ff.vx * dt;
+      ff.y += ff.vy * dt;
+      ff.vy += 120 * dt;
+      if (ff.life <= 0) flyingFishes.splice(i, 1);
+    }
+
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pp = popups[i];
+      pp.life -= dt;
+      pp.y += pp.vy * dt;
+      if (pp.life <= 0) popups.splice(i, 1);
+    }
+
+    if (screenShake > 0) {
+      screenShake = Math.max(0, screenShake - dt * 24);
+    }
+
+    // 5. Отрисовка основного игрового поля
+    const bw = COLS * cellSize;
+    const bh = ROWS * cellSize;
+    ctx.save();
+    ctx.clearRect(0, 0, bw, bh);
+
+    if (screenShake > 0.1) {
+      ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+    }
+
+    // Внутренняя подводная подсветка резервуара
+    const tankGrad = ctx.createLinearGradient(0, 0, 0, bh);
+    tankGrad.addColorStop(0, 'rgba(0, 240, 255, 0.05)');
+    tankGrad.addColorStop(0.5, 'rgba(8, 14, 34, 0.15)');
+    tankGrad.addColorStop(1, 'rgba(168, 85, 255, 0.08)');
+    ctx.fillStyle = tankGrad;
+    ctx.fillRect(0, 0, bw, bh);
+
+    // Сетка резервуара
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.075)';
+    ctx.lineWidth = 1;
+    for (let c = 1; c < COLS; c++) {
+      ctx.beginPath();
+      ctx.moveTo(c * cellSize, 0);
+      ctx.lineTo(c * cellSize, bh);
+      ctx.stroke();
+    }
+    for (let r = 1; r < ROWS; r++) {
+      ctx.beginPath();
+      ctx.moveTo(0, r * cellSize);
+      ctx.lineTo(bw, r * cellSize);
+      ctx.stroke();
+    }
+
+    // Заблокированные водные камеры и рыбки
+    drawBoardWaterAndFish(time);
+
+    // Проекция падения и активная фигура с водой и рыбками
+    if (activePiece && (state === 'playing' || state === 'paused')) {
+      drawGhostPiece(activePiece);
+      drawUnifiedAquaPiece(
+        ctx,
+        activePiece,
+        activePiece.x * cellSize,
+        activePiece.y * cellSize,
+        cellSize,
+        time
+      );
+    }
+
+    // Горизонтальные гидро-лазерные выстрелы при очистке линий
+    for (const ls of laserShots) {
+      const k = ls.life / ls.maxLife;
+      ctx.save();
+      ctx.globalAlpha = k;
+      ctx.strokeStyle = ls.color;
+      ctx.lineWidth = cellSize * 0.55 * k;
+      ctx.beginPath();
+      ctx.moveTo(0, ls.y);
+      ctx.lineTo(bw, ls.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2, cellSize * 0.16 * k);
+      ctx.beginPath();
+      ctx.moveTo(0, ls.y);
+      ctx.lineTo(bw, ls.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Летящие торпеды
+    for (const tp of torpedoes) {
+      if (tp.progress < 0) continue;
+      const cx = tp.x + (tp.tx - tp.x) * tp.progress;
+      const cy = tp.y + (tp.ty - tp.y) * tp.progress - Math.sin(tp.progress * Math.PI) * 36;
+      ctx.save();
+      ctx.fillStyle = tp.color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Ударные кольца
+    for (const sw of shockwaves) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sw.alpha);
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Осколки стекла, капли воды, пузырьки и искры
+    for (const pt of particles) {
+      const alpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (pt.kind === 'bubble') {
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (pt.kind === 'shard') {
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot || 0);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.moveTo(0, -pt.size * 1.4);
+        ctx.lineTo(pt.size, pt.size);
+        ctx.lineTo(-pt.size, pt.size * 0.7);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Выпрыгивающие освобождённые рыбки
+    for (const ff of flyingFishes) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, ff.life);
+      drawVectorFish(ctx, ff.x, ff.y, cellSize * 0.36, ff.vx, ff.color, ff.golden, time * 1.8);
+      ctx.restore();
+    }
+
+    // Всплывающие тексты очков
+    for (const pp of popups) {
+      const alpha = Math.min(1, pp.life / pp.maxLife * 1.3);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.font = `900 ${Math.max(12, Math.round(cellSize * 0.5))}px 'Segoe UI', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(5, 8, 22, 0.9)';
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(pp.text, pp.x, pp.y);
+      ctx.fillStyle = pp.color;
+      ctx.fillText(pp.text, pp.x, pp.y);
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    // 6. Отрисовка мини-аквариумов Кармана и Очереди (ПК + Смартфон)
+    holdPreviewArr[0] = holdPiece;
+    drawMiniPreview(holdCtx, 124, 84, holdPreviewArr, 1, 22, time);
+    drawMiniPreview(nextCtx, 124, 228, nextQueue, 3, 21, time);
+    drawMiniPreview(holdCtxMob, 56, 44, holdPreviewArr, 1, 11, time);
+    drawMiniPreview(nextCtxMob, 56, 128, nextQueue, 3, 11, time);
+
+    requestAnimationFrame(tick);
+  }
+
+  // Первичный запуск размеров, рекордов и цикла анимации
+  resizeAll();
+  loadStats();
+  requestAnimationFrame(tick);
+});
+</script>
+</body>
+</html>
