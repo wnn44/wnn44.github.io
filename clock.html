@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NEON CLOCK">
+<meta name="format-detection" content="telephone=no">
+<title>NEON CLOCK — NEON ARCADE</title>
+<link rel="stylesheet" href="common.css">
+<script src="auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="leaderboard.js"></script>
+<script src="leaderboard-ui.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Russo+One&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #00f0ff;
+    --magenta: #ff00d4;
+    --violet: #a855ff;
+    --yellow: #ffe94d;
+    --green: #00ff88;
+    --danger: #ff3355;
+    --text: #e6f7ff;
+    --panel: rgba(13, 17, 40, 0.85);
+    --b: 0.92;
+    --scale: 1;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    position: fixed;
+    inset: 0;
+    background: #05060f;
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
+  body.nocursor, body.nocursor * { cursor: none !important; }
+
+  .bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse at top, #0b0d1f, #05060f 75%);
+    pointer-events: none;
+  }
+
+  .bg .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(40px);
+    opacity: 0.55;
+    animation: drift 14s ease-in-out infinite alternate;
+  }
+
+  .bg .orb.a {
+    width: 42vw;
+    height: 42vw;
+    left: -8vw;
+    bottom: -10vw;
+    background: color-mix(in srgb, var(--magenta) 45%, transparent);
+    background: rgba(255, 0, 212, 0.22);
+  }
+
+  .bg .orb.b {
+    width: 36vw;
+    height: 36vw;
+    right: -6vw;
+    top: -8vw;
+    background: color-mix(in srgb, var(--accent) 50%, transparent);
+    animation-delay: -4s;
+  }
+
+  .bg .grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 240, 255, 0.05) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+    opacity: 0.45;
+  }
+
+  @keyframes drift {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(4%, -6%, 0) scale(1.08); }
+  }
+
+  #app {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding:
+      calc(10px + env(safe-area-inset-top))
+      calc(14px + env(safe-area-inset-right))
+      calc(10px + env(safe-area-inset-bottom))
+      calc(14px + env(safe-area-inset-left));
+    gap: 10px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 36px;
+    letter-spacing: 0.22em;
+    font-size: 11px;
+    text-transform: uppercase;
+    color: rgba(230, 247, 255, 0.72);
+  }
+
+  .brand-mark {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-shadow: 0 0 8px var(--accent);
+  }
+
+  .brand-mark i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+    display: block;
+  }
+
+  .top-actions { display: flex; gap: 8px; letter-spacing: 0; }
+
+  .stage {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .bezel {
+    width: min(1100px, 100%);
+    padding: clamp(16px, 3vw, 36px) clamp(14px, 3vw, 40px) clamp(12px, 2vw, 22px);
+    border-radius: 28px;
+    background: rgba(8, 10, 22, 0.9);
+    position: relative;
+    box-shadow:
+      0 0 28px rgba(0, 240, 255, 0.22),
+      0 24px 60px rgba(0, 0, 0, 0.45),
+      inset 0 0 40px rgba(0, 0, 0, 0.45);
+    box-shadow:
+      0 0 28px color-mix(in srgb, var(--accent) 32%, transparent),
+      0 24px 60px rgba(0, 0, 0, 0.45),
+      inset 0 0 40px rgba(0, 0, 0, 0.45);
+  }
+
+  .bezel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, var(--accent), var(--magenta) 55%, var(--violet));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .bezel-head, .model {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: rgba(230, 247, 255, 0.55);
+  }
+
+  .bezel-head strong {
+    color: var(--accent);
+    font-weight: 650;
+    text-shadow: 0 0 8px var(--accent);
+  }
+
+  .face {
+    transform: scale(var(--scale));
+    transform-origin: center center;
+    margin: clamp(8px, 2vh, 18px) 0 6px;
+  }
+
+  .face.mirror { transform: scale(calc(var(--scale) * -1), var(--scale)); }
+
+  .digits {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(4px, 0.8vw, 12px);
+    width: 100%;
+  }
+
+  .digits .glyph {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 150px;
+    background: rgba(0, 0, 0, 0.42);
+    border-radius: 12px;
+    padding: 4px 3px 2px;
+    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.72);
+  }
+
+  .digits .glyph svg { width: 100%; height: auto; display: block; }
+
+  .seg { fill: var(--accent); opacity: calc(0.08 * var(--b)); }
+  .seg.on {
+    opacity: calc(0.35 + var(--b) * 0.65);
+    filter:
+      drop-shadow(0 0 calc(3px * var(--b)) #fff)
+      drop-shadow(0 0 calc(8px * var(--b)) var(--accent));
+  }
+
+  .dot { fill: var(--accent); opacity: calc(0.07 * var(--b)); }
+  .dot.on {
+    opacity: calc(0.4 + var(--b) * 0.6);
+    filter: drop-shadow(0 0 calc(4px * var(--b)) var(--accent));
+  }
+
+  .colon {
+    width: clamp(10px, 2.4vw, 28px);
+    height: 68%;
+    align-self: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 22%;
+    flex: 0 0 auto;
+  }
+
+  .colon i {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent), 0 0 2px #fff;
+    opacity: var(--b);
+  }
+
+  .colon.blink i { animation: colon-blink 1s steps(1, end) infinite; }
+
+  .tube {
+    text-align: center;
+    white-space: pre;
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    font-size: clamp(48px, 12vw, 168px);
+    text-shadow:
+      0 0 2px #fff,
+      0 0 calc(10px * var(--b)) var(--accent),
+      0 0 calc(28px * var(--b)) var(--accent);
+    opacity: calc(0.55 + var(--b) * 0.45);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tube.outline {
+    color: transparent;
+    -webkit-text-stroke: clamp(1px, 0.28vw, 3px) var(--accent);
+    text-shadow: 0 0 calc(18px * var(--b)) var(--accent);
+  }
+
+  .colon-char.blink { animation: colon-blink 1s steps(1, end) infinite; }
+
+  @keyframes colon-blink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0.12; }
+  }
+
+  .date-line {
+    text-align: center;
+    margin-top: 8px;
+    letter-spacing: 0.18em;
+    font-size: clamp(11px, 2.1vw, 16px);
+    text-transform: uppercase;
+    color: rgba(230, 247, 255, 0.82);
+    text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
+    min-height: 1.3em;
+  }
+
+  .secbar {
+    margin-top: 12px;
+    height: 3px;
+    border-radius: 99px;
+    background: rgba(230, 247, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .secbar span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, var(--accent), var(--magenta));
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  .model { margin-top: 10px; }
+
+  .panel {
+    flex: 0 0 auto;
+    max-height: min(42dvh, 340px);
+    overflow: auto;
+    background: var(--panel);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    border-radius: 18px;
+    padding: 12px;
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.16), inset 0 0 24px rgba(168, 85, 255, 0.06);
+    backdrop-filter: blur(14px);
+  }
+
+  .panel h2 {
+    margin: 0 0 8px;
+    font-size: 11px;
+    letter-spacing: 0.24em;
+    font-weight: 650;
+    color: var(--accent);
+    text-shadow: 0 0 8px var(--accent);
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+    gap: 10px 12px;
+    align-items: end;
+  }
+
+  label.field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(230, 247, 255, 0.68);
+  }
+
+  select, input[type="range"] { width: 100%; }
+
+  select {
+    appearance: none;
+    background: rgba(5, 8, 20, 0.85) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='%2300f0ff' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E") right 10px center no-repeat;
+    color: var(--text);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    border-radius: 10px;
+    padding: 8px 28px 8px 10px;
+    font: inherit;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    grid-column: 1 / -1;
+    align-items: center;
+  }
+
+  .swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    background: var(--c);
+    box-shadow: 0 0 10px var(--c);
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .swatch.active { border-color: #fff; transform: scale(1.08); }
+
+  input[type="color"] {
+    width: 42px;
+    height: 30px;
+    border: 1px solid rgba(230, 247, 255, 0.35);
+    background: transparent;
+    border-radius: 8px;
+    padding: 0;
+  }
+
+  .checks {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+  }
+
+  .checks label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  button, .btn {
+    font: inherit;
+    color: var(--text);
+    cursor: pointer;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    background: rgba(8, 12, 28, 0.75);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.15);
+    padding: 8px 12px;
+    letter-spacing: 0.04em;
+  }
+
+  button:hover, .btn:hover { box-shadow: 0 0 16px var(--accent); }
+
+  button.primary, .start-btn {
+    background: linear-gradient(90deg, rgba(0, 240, 255, 0.2), rgba(255, 0, 212, 0.2));
+    border-color: var(--accent);
+    text-shadow: 0 0 8px var(--accent);
+    font-weight: 700;
+  }
+
+  .hint {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: rgba(230, 247, 255, 0.62);
+    line-height: 1.4;
+  }
+
+  .fab {
+    position: fixed;
+    right: calc(14px + env(safe-area-inset-right));
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    z-index: 6;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    font-size: 20px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+
+  body.panel-open .fab { display: none; }
+  body.chrome-off .topbar,
+  body.chrome-off .panel,
+  body.chrome-off .fab { display: none !important; }
+
+  .tap-hint {
+    position: fixed;
+    left: 50%;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 7;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(230, 247, 255, 0.7);
+    text-shadow: 0 0 8px var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+
+  body.chrome-off.show-hint .tap-hint { opacity: 1; }
+
+  #splash {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));
+    background: radial-gradient(ellipse at top, #0b0d1f, #05060f 75%);
+    overflow: auto;
+  }
+
+  #splash.leave {
+    animation: splash-out 0.55s ease forwards;
+    pointer-events: none;
+  }
+
+  @keyframes splash-out {
+    to { opacity: 0; visibility: hidden; }
+  }
+
+  .splash-card {
+    width: min(640px, 100%);
+    text-align: center;
+    position: relative;
+  }
+
+  .kicker {
+    letter-spacing: 0.42em;
+    font-size: 12px;
+    color: var(--magenta);
+    text-shadow: 0 0 8px var(--magenta);
+    margin-bottom: 8px;
+  }
+
+  .splash-title {
+    margin: 0;
+    font-family: Orbitron, "Segoe UI", sans-serif;
+    font-size: clamp(36px, 8vw, 68px);
+    letter-spacing: 0.08em;
+    line-height: 1;
+    background: linear-gradient(90deg, var(--accent), #fff 40%, var(--magenta));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 12px rgba(0, 240, 255, 0.65));
+    animation: title-pulse 2.8s ease-in-out infinite;
+  }
+
+  @keyframes title-pulse {
+    0%, 100% { filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.45)); }
+    50% { filter: drop-shadow(0 0 18px rgba(255, 0, 212, 0.75)); }
+  }
+
+  .splash-sub {
+    margin: 8px 0 16px;
+    color: rgba(230, 247, 255, 0.78);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    font-size: 12px;
+  }
+
+  .preview {
+    max-width: 420px;
+    margin: 0 auto 16px;
+    pointer-events: none;
+  }
+
+  .preview .glyph { max-width: 72px; }
+
+  .steps {
+    display: grid;
+    gap: 8px;
+    text-align: left;
+    margin: 0 0 16px;
+  }
+
+  .steps div {
+    background: rgba(13, 17, 40, 0.85);
+    border: 1px solid rgba(0, 240, 255, 0.28);
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.08);
+    font-size: 14px;
+    line-height: 1.35;
+  }
+
+  .steps b { color: var(--accent); text-shadow: 0 0 8px var(--accent); }
+
+  .splash-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 16px;
+    margin-bottom: 14px;
+    font-size: 14px;
+  }
+
+  .start-btn {
+    min-width: min(100%, 280px);
+    padding: 14px 22px;
+    font-size: 16px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    border-radius: 14px;
+  }
+
+  .fine {
+    margin-top: 12px;
+    font-size: 12px;
+    color: rgba(230, 247, 255, 0.55);
+    line-height: 1.4;
+  }
+
+  .scan {
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 3px,
+      rgba(0, 0, 0, 0.13) 3px 4px
+    );
+    opacity: 0.22;
+    mix-blend-mode: multiply;
+  }
+
+  @media (max-height: 760px) {
+    .panel { max-height: 34dvh; }
+    .bezel { padding: 12px 12px 10px; }
+  }
+
+  @media (max-width: 640px) {
+    .topbar { letter-spacing: 0.12em; font-size: 10px; }
+    .bezel { border-radius: 20px; }
+    .date-line { letter-spacing: 0.08em; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .orb, .splash-title { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true">
+  <div class="grid"></div>
+  <div class="orb a"></div>
+  <div class="orb b"></div>
+</div>
+<div class="scan" aria-hidden="true"></div>
+
+<div id="app">
+  <header class="topbar">
+    <div class="brand-mark"><i></i> NEON ARCADE</div>
+    <div class="top-actions">
+      <span id="nightBadge" hidden>ночь</span>
+      <button type="button" id="btnFsTop" title="Полный экран (F)">Экран</button>
+      <button type="button" id="btnHideTop" title="Скрыть интерфейс (H)">Часы</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="bezel" id="bezel" aria-label="Текущее время">
+      <div class="bezel-head"><strong>NEON CLOCK</strong><span id="modeLabel">7-SEG</span></div>
+      <div class="face" id="face">
+        <div id="display" class="digits" aria-hidden="true"></div>
+        <div class="date-line" id="dateLine"></div>
+      </div>
+      <div class="secbar" id="secbar"><span id="secfill"></span></div>
+      <div class="model"><span>NA-CLK · DESK</span><span id="ampm"></span></div>
+    </section>
+  </main>
+
+  <section class="panel" id="panel" aria-label="Настройки часов">
+    <h2>Настройки</h2>
+    <div class="controls">
+      <label class="field">Стиль
+        <select id="styleSelect"></select>
+      </label>
+      <label class="field">Яркость <span id="brightVal"></span>
+        <input id="bright" type="range" min="20" max="100" value="92">
+      </label>
+      <label class="field">Масштаб <span id="scaleVal"></span>
+        <input id="scale" type="range" min="70" max="140" value="100">
+      </label>
+      <div class="swatches" id="swatches"></div>
+      <label class="field" style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0">
+        Свой цвет <input id="customColor" type="color" value="#00f0ff">
+      </label>
+      <div class="checks">
+        <label><input type="checkbox" id="opt24" checked> 24 часа</label>
+        <label><input type="checkbox" id="optSeconds" checked> Секунды</label>
+        <label><input type="checkbox" id="optDate" checked> Дата</label>
+        <label><input type="checkbox" id="optBlink" checked> Мигание</label>
+        <label><input type="checkbox" id="optPad" checked> Ведущий ноль</label>
+        <label><input type="checkbox" id="optMirror"> Зеркало</label>
+        <label><input type="checkbox" id="optNight"> Ночное затемнение</label>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="btnFs">Полный экран</button>
+        <button type="button" id="btnWake">Не гасить экран</button>
+        <button type="button" id="btnHide">Скрыть панель</button>
+        <button type="button" id="btnReset">Сброс</button>
+      </div>
+    </div>
+    <p class="hint" id="wakeHint" hidden>Браузер не даёт удерживать экран включённым. Отключите автоблокировку в системе или добавьте страницу на экран «Домой».</p>
+  </section>
+</div>
+
+<button type="button" class="fab" id="fab" title="Настройки">⚙</button>
+<div class="tap-hint" id="tapHint">Коснитесь, чтобы показать меню</div>
+
+<div id="splash">
+  <div class="splash-card">
+    <div class="kicker">NEON ARCADE</div>
+    <h1 class="splash-title">CLOCK</h1>
+    <p class="splash-sub">Настольные часы</p>
+    <div id="splashClock" class="digits preview" aria-hidden="true"></div>
+    <div class="steps">
+      <div><b>1.</b> Классический семисегментный LED уже выбран. Смените стиль, цвет, яркость и масштаб под комнату.</div>
+      <div><b>2.</b> «Полный экран» и «Не гасить экран» превращают телефон, планшет или монитор в настольные часы.</div>
+      <div><b>3.</b> Двойное касание циферблата или клавиша H прячет меню. Одно касание возвращает его. Зеркало — для отражения в стекле.</div>
+    </div>
+    <div class="splash-options">
+      <label><input type="checkbox" id="splashFs"> Сразу на весь экран</label>
+      <label><input type="checkbox" id="splashWake"> Не гасить экран</label>
+    </div>
+    <button type="button" class="start-btn" id="startBtn">Запустить</button>
+    <p class="fine">На смартфоне панель браузера мешает меньше в полном экране. На iPhone добавьте страницу на экран «Домой» — так строка поиска скрывается полностью.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  const STYLES = [
+    { id: "seg", name: "Семисегментный LED", short: "7-SEG" },
+    { id: "matrix", name: "Точечная матрица", short: "MATRIX" },
+    { id: "orbitron", name: "Неон Orbitron", short: "NEON", family: '"Orbitron", sans-serif' },
+    { id: "russo", name: "Техно", short: "TECH", family: '"Russo One", sans-serif' },
+    { id: "mono", name: "Монохром", short: "MONO", family: '"Share Tech Mono", ui-monospace, monospace' },
+    { id: "outline", name: "Контур", short: "LINE", family: '"Segoe UI", system-ui, sans-serif' }
+  ];
+
+  const COLORS = [
+    ["Циан", "#00f0ff"],
+    ["Бирюза", "#26d9f2"],
+    ["Маджента", "#ff00d4"],
+    ["Розовый", "#ff2bd6"],
+    ["Фиолет", "#a855ff"],
+    ["Сирень", "#b45cff"],
+    ["Жёлтый", "#ffe94d"],
+    ["Золото", "#ffd23f"],
+    ["Зелёный", "#00ff88"],
+    ["Мята", "#4dee8a"],
+    ["Красный", "#ff3355"],
+    ["Янтарь", "#ffb000"],
+    ["Белый", "#e6f7ff"]
+  ];
+
+  const WD = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+
+  const SEG_PATH = {
+    a: "M28,14 H92 L80,28 H40 Z",
+    b: "M96,20 L108,32 V90 L96,102 L84,90 V32 Z",
+    c: "M96,114 L108,126 V184 L96,196 L84,184 V126 Z",
+    d: "M28,200 H92 L80,186 H40 Z",
+    e: "M24,114 L36,126 V184 L24,196 L12,184 V126 Z",
+    f: "M24,20 L36,32 V90 L24,102 L12,90 V32 Z",
+    g: "M34,108 L46,96 H74 L86,108 L74,120 H46 Z"
+  };
+
+  const SEG_ON = {
+    "0": "abcdef",
+    "1": "bc",
+    "2": "abdeg",
+    "3": "abcdg",
+    "4": "bcfg",
+    "5": "acdfg",
+    "6": "acdefg",
+    "7": "abc",
+    "8": "abcdefg",
+    "9": "abcdfg",
+    " ": ""
+  };
+
+  const MATRIX = {
+    "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+    "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+    "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
+    "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+    "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+    "5": ["11111", "10000", "10000", "11110", "00001", "00001", "11110"],
+    "6": ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
+    "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+    "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+    "9": ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
+    " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"]
+  };
+
+  const defaults = {
+    style: "seg",
+    color: "#00f0ff",
+    h24: true,
+    seconds: true,
+    date: true,
+    blink: true,
+    pad: true,
+    mirror: false,
+    night: false,
+    brightness: 0.92,
+    scale: 1,
+    wake: false,
+    fsAuto: false,
+    panelOpen: true
+  };
+
+  const settings = Object.assign({}, defaults);
+  let currentKey = "";
+  let glyphs = [];
+  let wakeLock = null;
+  let chromeHidden = false;
+  let started = false;
+  let lastStamp = -1;
+  let hintTimer = 0;
+  let cursorTimer = 0;
+
+  const display = document.getElementById("display");
+  const dateLine = document.getElementById("dateLine");
+  const face = document.getElementById("face");
+  const bezel = document.getElementById("bezel");
+  const secbar = document.getElementById("secbar");
+  const secfill = document.getElementById("secfill");
+  const modeLabel = document.getElementById("modeLabel");
+  const ampm = document.getElementById("ampm");
+  const nightBadge = document.getElementById("nightBadge");
+  const splash = document.getElementById("splash");
+
+  function isGraphic() {
+    return settings.style === "seg" || settings.style === "matrix";
+  }
+
+  function styleMeta() {
+    return STYLES.find(function (s) { return s.id === settings.style; }) || STYLES[0];
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function formatTime(now) {
+    let h = now.getHours();
+    if (!settings.h24) {
+      h = h % 12;
+      if (h === 0) h = 12;
+    }
+    const hh = settings.pad ? pad2(h) : String(h).padStart(2, " ");
+    const mm = pad2(now.getMinutes());
+    const ss = pad2(now.getSeconds());
+    return settings.seconds ? hh + ":" + mm + ":" + ss : hh + ":" + mm;
+  }
+
+  function formatDate(now) {
+    return WD[now.getDay()] + "  ·  " + pad2(now.getDate()) + "." + pad2(now.getMonth() + 1) + "." + now.getFullYear();
+  }
+
+  function isNightHour(now) {
+    const h = now.getHours();
+    return h >= 23 || h < 7;
+  }
+
+  function effectiveBrightness(now) {
+    if (settings.night && isNightHour(now)) return Math.min(settings.brightness, 0.34);
+    return settings.brightness;
+  }
+
+  function segSVG(ch) {
+    const on = SEG_ON[ch] || "";
+    const paths = Object.keys(SEG_PATH).map(function (key) {
+      const cls = on.indexOf(key) >= 0 ? "seg on" : "seg";
+      return '<path d="' + SEG_PATH[key] + '" class="' + cls + '"/>';
+    }).join("");
+    return '<svg viewBox="0 0 120 208" aria-hidden="true">' + paths + "</svg>";
+  }
+
+  function matrixSVG(ch) {
+    const rows = MATRIX[ch] || MATRIX[" "];
+    let dots = "";
+    for (let y = 0; y < 7; y++) {
+      for (let x = 0; x < 5; x++) {
+        const on = rows[y].charAt(x) === "1";
+        dots += '<circle cx="' + (10 + x * 16) + '" cy="' + (10 + y * 16) + '" r="5.2" class="dot' + (on ? " on" : "") + '"/>';
+      }
+    }
+    return '<svg viewBox="0 0 90 122" aria-hidden="true">' + dots + "</svg>";
+  }
+
+  function glyphSVG(ch) {
+    return settings.style === "matrix" ? matrixSVG(ch) : segSVG(ch);
+  }
+
+  function layoutKey() {
+    return settings.style + "|" + settings.seconds + "|" + settings.blink;
+  }
+
+  function ensureLayout() {
+    const key = layoutKey();
+    if (key === currentKey) return;
+    currentKey = key;
+    const graphic = isGraphic();
+    const tpl = settings.seconds ? "00:00:00" : "00:00";
+    display.className = graphic ? "digits" : "tube" + (settings.style === "outline" ? " outline" : "");
+    display.style.fontFamily = graphic ? "" : styleMeta().family;
+    display.innerHTML = Array.from(tpl).map(function (ch) {
+      if (ch === ":") {
+        return graphic
+          ? '<div class="colon' + (settings.blink ? " blink" : "") + '"><i></i><i></i></div>'
+          : '<span class="colon-char' + (settings.blink ? " blink" : "") + '">:</span>';
+      }
+      return '<span class="glyph"></span>';
+    }).join("");
+    glyphs = Array.from(display.querySelectorAll(".glyph"));
+    modeLabel.textContent = styleMeta().short;
+    if (!graphic) fitTube();
+  }
+
+  function paint(now) {
+    ensureLayout();
+    const timeStr = formatTime(now);
+    const chars = Array.from(timeStr).filter(function (ch) { return ch !== ":"; });
+    const graphic = isGraphic();
+    chars.forEach(function (ch, i) {
+      const el = glyphs[i];
+      if (!el || el._val === ch) return;
+      el._val = ch;
+      if (graphic) el.innerHTML = glyphSVG(ch);
+      else el.textContent = ch === " " ? "\u00A0" : ch;
+    });
+    const dateText = formatDate(now);
+    dateLine.hidden = !settings.date;
+    if (dateLine.textContent !== dateText) dateLine.textContent = dateText;
+    const suffix = settings.h24 ? "24H" : (now.getHours() >= 12 ? "PM" : "AM");
+    ampm.textContent = suffix;
+    bezel.setAttribute("aria-label", "Текущее время " + timeStr.replace(" ", ""));
+    if (started) document.title = timeStr.replace(" ", "") + " — NEON CLOCK";
+    applyVisual(now);
+  }
+
+  function applyVisual(now) {
+    const clockNow = now || new Date();
+    document.documentElement.style.setProperty("--accent", settings.color);
+    document.documentElement.style.setProperty("--b", String(effectiveBrightness(clockNow)));
+    document.documentElement.style.setProperty("--scale", String(settings.scale));
+    face.classList.toggle("mirror", settings.mirror);
+    secbar.hidden = !settings.seconds;
+    nightBadge.hidden = !(settings.night && isNightHour(clockNow));
+    document.getElementById("brightVal").textContent = Math.round(settings.brightness * 100) + "%";
+    document.getElementById("scaleVal").textContent = Math.round(settings.scale * 100) + "%";
+  }
+
+  function fitTube() {
+    if (display.classList.contains("digits")) return;
+    const parent = display.parentElement;
+    if (!parent || !parent.clientWidth) return;
+    display.style.fontSize = "100px";
+    const width = Math.max(display.scrollWidth, 1);
+    const avail = parent.clientWidth * 0.98;
+    const size = Math.max(28, Math.min(190, (100 * avail) / width));
+    display.style.fontSize = size + "px";
+  }
+
+  function applyChrome() {
+    document.body.classList.toggle("chrome-off", chromeHidden);
+    document.body.classList.toggle("panel-open", !chromeHidden && settings.panelOpen);
+    document.getElementById("panel").hidden = chromeHidden || !settings.panelOpen;
+    document.getElementById("fab").hidden = chromeHidden || settings.panelOpen;
+  }
+
+  function showChrome() {
+    chromeHidden = false;
+    document.body.classList.remove("nocursor");
+    applyChrome();
+  }
+
+  function hideChrome() {
+    chromeHidden = true;
+    settings.panelOpen = false;
+    applyChrome();
+    const hint = document.getElementById("tapHint");
+    document.body.classList.add("show-hint");
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(function () {
+      document.body.classList.remove("show-hint");
+    }, 2200);
+    armCursor();
+    save();
+  }
+
+  function armCursor() {
+    clearTimeout(cursorTimer);
+    document.body.classList.remove("nocursor");
+    if (!chromeHidden) return;
+    cursorTimer = setTimeout(function () {
+      if (chromeHidden) document.body.classList.add("nocursor");
+    }, 2200);
+  }
+
+  function save() {
+    try { localStorage.setItem("neon-clock", JSON.stringify(settings)); } catch (e) {}
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem("neon-clock");
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      Object.keys(defaults).forEach(function (key) {
+        if (typeof data[key] === typeof defaults[key]) settings[key] = data[key];
+      });
+      if (STYLES.every(function (s) { return s.id !== settings.style; })) settings.style = "seg";
+    } catch (e) {}
+  }
+
+  function syncControls() {
+    document.getElementById("styleSelect").value = settings.style;
+    document.getElementById("opt24").checked = settings.h24;
+    document.getElementById("optSeconds").checked = settings.seconds;
+    document.getElementById("optDate").checked = settings.date;
+    document.getElementById("optBlink").checked = settings.blink;
+    document.getElementById("optPad").checked = settings.pad;
+    document.getElementById("optMirror").checked = settings.mirror;
+    document.getElementById("optNight").checked = settings.night;
+    document.getElementById("bright").value = String(Math.round(settings.brightness * 100));
+    document.getElementById("scale").value = String(Math.round(settings.scale * 100));
+    document.getElementById("customColor").value = toColorInput(settings.color);
+    document.getElementById("splashFs").checked = settings.fsAuto;
+    document.getElementById("splashWake").checked = settings.wake;
+    paintSwatches();
+    updateWakeButton();
+  }
+
+  function toColorInput(hex) {
+    if (/^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
+    return "#00f0ff";
+  }
+
+  function paintSwatches() {
+    const box = document.getElementById("swatches");
+    box.innerHTML = "";
+    COLORS.forEach(function (pair) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "swatch" + (pair[1].toLowerCase() === settings.color.toLowerCase() ? " active" : "");
+      btn.style.setProperty("--c", pair[1]);
+      btn.title = pair[0];
+      btn.setAttribute("aria-label", pair[0]);
+      btn.addEventListener("click", function () {
+        settings.color = pair[1];
+        document.getElementById("customColor").value = pair[1];
+        paintSwatches();
+        applyVisual(new Date());
+        save();
+      });
+      box.appendChild(btn);
+    });
+  }
+
+  function invalidate() {
+    currentKey = "";
+    glyphs.forEach(function (el) { el._val = ""; });
+    paint(new Date());
+    save();
+  }
+
+  async function requestWake() {
+    if (!("wakeLock" in navigator)) {
+      document.getElementById("wakeHint").hidden = false;
+      settings.wake = false;
+      updateWakeButton();
+      return false;
+    }
+    try {
+      wakeLock = await navigator.wakeLock.request("screen");
+      settings.wake = true;
+      wakeLock.addEventListener("release", function () {
+        wakeLock = null;
+        updateWakeButton();
+      });
+      updateWakeButton();
+      save();
+      return true;
+    } catch (e) {
+      settings.wake = false;
+      document.getElementById("wakeHint").hidden = false;
+      updateWakeButton();
+      save();
+      return false;
+    }
+  }
+
+  async function releaseWake() {
+    try { if (wakeLock) await wakeLock.release(); } catch (e) {}
+    wakeLock = null;
+    settings.wake = false;
+    updateWakeButton();
+    save();
+  }
+
+  function updateWakeButton() {
+    const btn = document.getElementById("btnWake");
+    btn.textContent = settings.wake ? "Экран не гаснет" : "Не гасить экран";
+    btn.classList.toggle("primary", settings.wake);
+    document.getElementById("splashWake").checked = settings.wake;
+  }
+
+  function requestFs() {
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (req) {
+      Promise.resolve(req.call(el)).catch(function () {});
+    }
+    setTimeout(function () { window.scrollTo(0, 1); }, 60);
+  }
+
+  function exitFs() {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+    if (exit && (document.fullscreenElement || document.webkitFullscreenElement)) {
+      Promise.resolve(exit.call(document)).catch(function () {});
+    }
+  }
+
+  function toggleFs() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) exitFs();
+    else requestFs();
+  }
+
+  function bindSettings() {
+    const select = document.getElementById("styleSelect");
+    STYLES.forEach(function (s) {
+      const opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = s.name;
+      select.appendChild(opt);
+    });
+
+    select.addEventListener("change", function () {
+      settings.style = select.value;
+      invalidate();
+    });
+
+    document.getElementById("opt24").addEventListener("change", function (e) {
+      settings.h24 = e.target.checked;
+      invalidate();
+    });
+    document.getElementById("optSeconds").addEventListener("change", function (e) {
+      settings.seconds = e.target.checked;
+      invalidate();
+    });
+    document.getElementById("optDate").addEventListener("change", function (e) {
+      settings.date = e.target.checked;
+      paint(new Date());
+      save();
+    });
+    document.getElementById("optBlink").addEventListener("change", function (e) {
+      settings.blink = e.target.checked;
+      invalidate();
+    });
+    document.getElementById("optPad").addEventListener("change", function (e) {
+      settings.pad = e.target.checked;
+      invalidate();
+    });
+    document.getElementById("optMirror").addEventListener("change", function (e) {
+      settings.mirror = e.target.checked;
+      applyVisual(new Date());
+      save();
+    });
+    document.getElementById("optNight").addEventListener("change", function (e) {
+      settings.night = e.target.checked;
+      applyVisual(new Date());
+      save();
+    });
+    document.getElementById("bright").addEventListener("input", function (e) {
+      settings.brightness = Number(e.target.value) / 100;
+      applyVisual(new Date());
+      save();
+    });
+    document.getElementById("scale").addEventListener("input", function (e) {
+      settings.scale = Number(e.target.value) / 100;
+      applyVisual(new Date());
+      if (!isGraphic()) fitTube();
+      save();
+    });
+    document.getElementById("customColor").addEventListener("input", function (e) {
+      settings.color = e.target.value;
+      paintSwatches();
+      applyVisual(new Date());
+      save();
+    });
+  }
+
+  function start() {
+    if (started) return;
+    started = true;
+    settings.fsAuto = document.getElementById("splashFs").checked;
+    settings.wake = document.getElementById("splashWake").checked;
+    save();
+    splash.classList.add("leave");
+    setTimeout(function () { splash.hidden = true; }, 560);
+    paint(new Date());
+    fitTube();
+    if (settings.fsAuto) requestFs();
+    if (settings.wake) requestWake();
+    window.scrollTo(0, 1);
+  }
+
+  function resetSettings() {
+    const keepPanel = settings.panelOpen;
+    Object.keys(defaults).forEach(function (key) { settings[key] = defaults[key]; });
+    settings.panelOpen = keepPanel;
+    releaseWake();
+    syncControls();
+    invalidate();
+  }
+
+  function loop(nowTs) {
+    const now = new Date();
+    const stamp = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    if (stamp !== lastStamp) {
+      lastStamp = stamp;
+      paint(now);
+    } else if (settings.night) {
+      applyVisual(now);
+    }
+    if (settings.seconds) {
+      const p = (now.getSeconds() * 1000 + now.getMilliseconds()) / 60000;
+      secfill.style.transform = "scaleX(" + p + ")";
+      secfill.style.transformOrigin = "left center";
+      secfill.style.width = "100%";
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function renderPreview() {
+    const host = document.getElementById("splashClock");
+    host.innerHTML = Array.from("12:00").map(function (ch) {
+      if (ch === ":") return '<div class="colon blink"><i></i><i></i></div>';
+      return '<span class="glyph">' + segSVG(ch) + "</span>";
+    }).join("");
+  }
+
+  let lastTap = 0;
+  bezel.addEventListener("pointerup", function (e) {
+    if (!started) return;
+    if (e.target.closest("button, a, input, select")) return;
+    if (chromeHidden) {
+      showChrome();
+      return;
+    }
+    const t = Date.now();
+    if (t - lastTap < 320) hideChrome();
+    lastTap = t;
+  });
+
+  document.getElementById("startBtn").addEventListener("click", start);
+  document.getElementById("btnFs").addEventListener("click", toggleFs);
+  document.getElementById("btnFsTop").addEventListener("click", toggleFs);
+  document.getElementById("btnWake").addEventListener("click", function () {
+    if (settings.wake) releaseWake();
+    else requestWake();
+  });
+  document.getElementById("btnHide").addEventListener("click", hideChrome);
+  document.getElementById("btnHideTop").addEventListener("click", hideChrome);
+  document.getElementById("btnReset").addEventListener("click", resetSettings);
+  document.getElementById("fab").addEventListener("click", function () {
+    settings.panelOpen = true;
+    showChrome();
+    save();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.target.closest("input, select, textarea")) return;
+    if (!started && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      start();
+      return;
+    }
+    const key = e.key.toLowerCase();
+    if (key === "f" || key === "а") toggleFs();
+    if (key === "h" || key === "р") {
+      if (chromeHidden) showChrome();
+      else hideChrome();
+    }
+    if (e.key === "Escape" && chromeHidden) showChrome();
+  });
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && settings.wake) requestWake();
+  });
+
+  window.addEventListener("resize", function () {
+    fitTube();
+    window.scrollTo(0, 1);
+  });
+  window.addEventListener("mousemove", armCursor);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { fitTube(); });
+  }
+
+  if (!("wakeLock" in navigator)) document.getElementById("wakeHint").hidden = false;
+
+  load();
+  bindSettings();
+  syncControls();
+  applyChrome();
+  renderPreview();
+  paint(new Date());
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
+<!--
+games.js
+{
+  id:          'clock',
+  title:       'NEON CLOCK',
+  description: 'Настольные неоновые часы с семисегментным LED, выбором шрифтов и цветов.',
+  url:         'clock.html',
+  icon:        '⏰',
+  color:       '#00f0ff',
+  tags:        ['часы', 'утилита'],
+  preview:     { type: 'video', src: 'previews/clock.mp4' }
+}
+-->

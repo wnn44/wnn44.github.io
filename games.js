@@ -205,4 +205,14 @@ window.GAMES = [
 	  tags:        ['3D Тетрис', 'Головоломка', 'Классика'],
 	  preview:     { type: 'video', src: 'previews/blockout.mp4' }
   },
+  {
+	  id:          'clock',
+	  title:       'NEON CLOCK',
+	  description: 'Настольные неоновые часы с семисегментным LED, выбором шрифтов и цветов.',
+	  url:         'clock.html',
+	  icon:        '⏰',
+	  color:       '#00f0ff',
+	  tags:        ['часы', 'утилита'],
+	  preview:     { type: 'video', src: 'previews/clock.mp4' }
+  },
 ];
