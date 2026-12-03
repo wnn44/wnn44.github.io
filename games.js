@@ -195,4 +195,14 @@ window.GAMES = [
 	  tags:        ['головоломка', 'аркада', 'тетрис'],
 	  preview:     { type: 'video', src: 'previews/neon-aqua-tetris.mp4' }
   },
+  {
+	  id:          'blockout',
+	  title:       'NEON BLOCKOUT',
+	  description: 'Легендарный трёхмерный тетрис: вращай объёмные поликубы в 3 осях и взрывай ярусы глубокой неоновой шахты!',
+	  url:         'blockout.html',
+	  icon:        '🧊',
+	  color:       '#00f0ff',
+	  tags:        ['3D Тетрис', 'Головоломка', 'Классика'],
+	  preview:     { type: 'video', src: 'previews/blockout.mp4' }
+  },
 ];

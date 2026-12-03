@@ -1,0 +1,4237 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>NEON BLOCKOUT — NEON ARCADE</title>
+<link rel="stylesheet" href="common.css">
+<script src="auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="leaderboard.js"></script>
+<script src="leaderboard-ui.js"></script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05060f">
+<style>
+  :root {
+    --bg-top: #0b0d1f;
+    --bg-bottom: #05060f;
+    --cyan: #00f0ff;
+    --cyan-soft: #26d9f2;
+    --magenta: #ff00d4;
+    --magenta-soft: #ff2bd6;
+    --purple: #a855ff;
+    --purple-soft: #b45cff;
+    --yellow: #ffe94d;
+    --yellow-soft: #ffd23f;
+    --green: #00ff88;
+    --green-soft: #4dee8a;
+    --red: #ff3355;
+    --red-soft: #ff5c6a;
+    --text: #e6f7ff;
+    --text-dim: rgba(230, 247, 255, 0.68);
+    --panel: rgba(13, 17, 40, 0.86);
+    --panel-strong: rgba(9, 12, 30, 0.94);
+    --border-cyan: rgba(0, 240, 255, 0.38);
+    --border-purple: rgba(168, 85, 255, 0.38);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    max-width: 100vw;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: radial-gradient(ellipse at top, #0b0d1f, #05060f 75%);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  /* Фоновый канвас за пределами игрового поля */
+  #bgCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  #appShell {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    max-width: 100vw;
+    overflow: hidden;
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
+  }
+
+  /* Стандартная шапка платформы NEON ARCADE */
+  header {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px clamp(8px, 2vw, 18px);
+    background: rgba(8, 11, 28, 0.88);
+    border-bottom: 1px solid rgba(0, 240, 255, 0.25);
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.12);
+    backdrop-filter: blur(10px);
+    z-index: 20;
+  }
+
+  header .logo {
+    font-weight: 900;
+    font-size: clamp(0.92rem, 2.2vw, 1.25rem);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    text-shadow: 0 0 10px rgba(0, 240, 255, 0.8), 0 0 22px rgba(168, 85, 255, 0.45);
+    white-space: nowrap;
+  }
+
+  header .header-right {
+    display: flex;
+    align-items: center;
+    gap: clamp(4px, 1vw, 10px);
+    flex-wrap: nowrap;
+  }
+
+  header .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px clamp(7px, 1.4vw, 12px);
+    border-radius: 999px;
+    font-size: clamp(0.68rem, 1.5vw, 0.82rem);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    background: rgba(13, 17, 40, 0.9);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    white-space: nowrap;
+  }
+
+  header .chip:hover {
+    transform: translateY(-1px);
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.45);
+  }
+
+  header .chip.lb {
+    border-color: rgba(255, 233, 77, 0.5);
+    color: var(--yellow);
+    text-shadow: 0 0 8px rgba(255, 233, 77, 0.5);
+  }
+
+  header .chip.user {
+    border-color: rgba(168, 85, 255, 0.45);
+    color: #e9d8ff;
+    cursor: default;
+    max-width: 145px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  header .chip.menu {
+    border-color: rgba(255, 0, 212, 0.45);
+    color: #ffb8f3;
+  }
+
+  /* На мобильных в активной игре делаем шапку максимально компактной */
+  body.mobile-playing header {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  /* Двухстрочный верхний игровой UI (требования 3.6, 3.7, 3.8) */
+  #topHud {
+    flex-shrink: 0;
+    width: min(1140px, 98vw);
+    margin: 4px auto 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 5px clamp(6px, 1.5vw, 12px);
+    background: var(--panel);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    border-radius: 12px;
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.14), inset 0 0 18px rgba(168, 85, 255, 0.08);
+    backdrop-filter: blur(8px);
+    z-index: 15;
+  }
+
+  .hud-row {
+    display: grid;
+    align-items: center;
+    gap: clamp(4px, 1vw, 10px);
+  }
+
+  .hud-row.row-1 {
+    grid-template-columns: 1.25fr 1fr 1.15fr auto;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.16);
+    padding-bottom: 4px;
+  }
+
+  .hud-row.row-2 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding-top: 1px;
+  }
+
+  .stat-cell {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 2px clamp(5px, 1vw, 10px);
+    background: rgba(6, 9, 24, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 8px;
+    min-width: 0;
+  }
+
+  .stat-label {
+    font-size: clamp(0.56rem, 1.15vw, 0.72rem);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stat-sub {
+    font-size: clamp(0.52rem, 1vw, 0.66rem);
+    color: rgba(255, 233, 77, 0.8);
+    margin-left: 3px;
+    font-weight: 600;
+  }
+
+  /* Все цифровые данные в UI крупно и жирно */
+  .stat-value {
+    font-size: clamp(0.96rem, 2.2vw, 1.45rem);
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    line-height: 1.05;
+    white-space: nowrap;
+    transition: transform 0.14s ease;
+  }
+
+  .hud-row.row-2 .stat-value {
+    font-size: clamp(0.86rem, 1.85vw, 1.2rem);
+    font-weight: 900;
+  }
+
+  .stat-value.bump {
+    transform: scale(1.22);
+  }
+
+  .c-cyan {
+    color: var(--cyan);
+    text-shadow: 0 0 10px rgba(0, 240, 255, 0.75);
+  }
+  .c-yellow {
+    color: var(--yellow);
+    text-shadow: 0 0 10px rgba(255, 233, 77, 0.75);
+  }
+  .c-magenta {
+    color: var(--magenta-soft);
+    text-shadow: 0 0 10px rgba(255, 0, 212, 0.75);
+  }
+  .c-green {
+    color: var(--green);
+    text-shadow: 0 0 10px rgba(0, 255, 136, 0.75);
+  }
+  .c-purple {
+    color: var(--purple-soft);
+    text-shadow: 0 0 10px rgba(168, 85, 255, 0.75);
+  }
+  .c-red {
+    color: var(--red);
+    text-shadow: 0 0 10px rgba(255, 51, 85, 0.8);
+  }
+
+  .hud-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(28px, 4vw, 36px);
+    height: clamp(28px, 4vw, 34px);
+    border-radius: 8px;
+    border: 1px solid rgba(0, 240, 255, 0.4);
+    background: rgba(10, 15, 36, 0.9);
+    color: var(--text);
+    font-size: clamp(0.85rem, 1.8vw, 1.05rem);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.15);
+  }
+
+  .icon-btn:hover, .icon-btn:active {
+    border-color: var(--cyan);
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.55);
+    transform: scale(1.05);
+  }
+
+  .icon-btn.muted {
+    border-color: rgba(255, 51, 85, 0.6);
+    color: var(--red-soft);
+    box-shadow: 0 0 10px rgba(255, 51, 85, 0.25);
+  }
+
+  .milestone-wrap {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .milestone-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 0%;
+    background: linear-gradient(90deg, var(--cyan), var(--yellow), var(--magenta));
+    box-shadow: 0 0 8px var(--yellow);
+    transition: width 0.2s ease;
+  }
+
+  /* Основная игровая сцена */
+  #stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(6px, 1.6vw, 18px);
+    padding: 4px clamp(6px, 2vw, 18px);
+    position: relative;
+  }
+
+  /* Шкала глубины слоёв слева от шахты (как в классическом BlockOut) */
+  #depthPanel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 5px;
+    background: var(--panel);
+    border: 1px solid rgba(0, 240, 255, 0.32);
+    border-radius: 12px;
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.15);
+    height: var(--pit-size, 360px);
+    width: clamp(34px, 5.5vw, 52px);
+    flex-shrink: 0;
+  }
+
+  .depth-title {
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--cyan);
+    text-shadow: 0 0 6px rgba(0, 240, 255, 0.7);
+    text-transform: uppercase;
+  }
+
+  #columnCanvas {
+    width: 100%;
+    flex: 1;
+    margin: 4px 0;
+    border-radius: 6px;
+    background: rgba(4, 6, 16, 0.9);
+  }
+
+  .depth-foot {
+    font-size: 0.62rem;
+    font-weight: 900;
+    color: var(--yellow);
+  }
+
+  /* Центральный контейнер 3D-шахты */
+  #pitFrame {
+    position: relative;
+    width: var(--pit-size, 360px);
+    height: var(--pit-size, 360px);
+    flex-shrink: 0;
+    border-radius: 14px;
+    padding: 3px;
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.75), rgba(168, 85, 255, 0.65), rgba(255, 0, 212, 0.75));
+    box-shadow: 0 0 26px rgba(0, 240, 255, 0.28), 0 0 50px rgba(168, 85, 255, 0.18);
+    transition: box-shadow 0.25s ease, transform 0.08s ease;
+  }
+
+  #pitFrame.danger-glow {
+    background: linear-gradient(135deg, var(--red), var(--magenta), var(--yellow));
+    box-shadow: 0 0 30px rgba(255, 51, 85, 0.65), 0 0 55px rgba(255, 0, 212, 0.35);
+  }
+
+  #pitFrame.milestone-flash {
+    box-shadow: 0 0 42px rgba(255, 233, 77, 0.95), 0 0 85px rgba(0, 240, 255, 0.75);
+  }
+
+  #pitCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 11px;
+    background: #03050e;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  #pitCanvas:active {
+    cursor: grabbing;
+  }
+
+  /* Всплывающие баннеры рубежей 100 очков / рекордов / комбо */
+  #bannerStack {
+    position: absolute;
+    top: 12%;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 12;
+    width: 92%;
+  }
+
+  .fx-banner {
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-weight: 900;
+    font-size: clamp(0.82rem, 2.2vw, 1.15rem);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: center;
+    background: rgba(8, 11, 28, 0.92);
+    border: 1.5px solid var(--cyan);
+    color: var(--text);
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.65);
+    animation: bannerPop 1.85s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+  }
+
+  .fx-banner.milestone {
+    border-color: var(--yellow);
+    color: var(--yellow);
+    text-shadow: 0 0 10px rgba(255, 233, 77, 0.9);
+    box-shadow: 0 0 25px rgba(255, 233, 77, 0.75);
+  }
+
+  .fx-banner.record {
+    border-color: var(--magenta);
+    color: #fff3a8;
+    background: linear-gradient(90deg, rgba(255, 0, 212, 0.32), rgba(13, 17, 40, 0.95), rgba(0, 240, 255, 0.32));
+    text-shadow: 0 0 12px var(--yellow);
+    box-shadow: 0 0 30px rgba(255, 0, 212, 0.85);
+  }
+
+  .fx-banner.combo {
+    border-color: var(--green);
+    color: var(--green);
+    text-shadow: 0 0 10px rgba(0, 255, 136, 0.85);
+    box-shadow: 0 0 22px rgba(0, 255, 136, 0.65);
+  }
+
+  @keyframes bannerPop {
+    0% { opacity: 0; transform: scale(0.55) translateY(16px); }
+    16% { opacity: 1; transform: scale(1.08) translateY(0); }
+    28% { transform: scale(1) translateY(0); }
+    80% { opacity: 1; transform: scale(1) translateY(-6px); }
+    100% { opacity: 0; transform: scale(0.92) translateY(-22px); }
+  }
+
+  /* Боковая правая панель на десктопе: следующая фигура + быстрые 3D-кнопки */
+  #sidePanel {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    width: 196px;
+    height: var(--pit-size, 360px);
+    padding: 10px;
+    background: var(--panel);
+    border: 1px solid rgba(168, 85, 255, 0.35);
+    border-radius: 12px;
+    box-shadow: 0 0 18px rgba(168, 85, 255, 0.16);
+    flex-shrink: 0;
+  }
+
+  .panel-box {
+    background: rgba(6, 9, 24, 0.72);
+    border: 1px solid rgba(0, 240, 255, 0.2);
+    border-radius: 10px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .panel-heading {
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    text-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
+    margin-bottom: 4px;
+  }
+
+  #nextCanvas {
+    width: 112px;
+    height: 92px;
+    border-radius: 8px;
+    background: radial-gradient(circle, rgba(0, 240, 255, 0.08), rgba(4, 6, 16, 0.95));
+  }
+
+  .rot-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    width: 100%;
+  }
+
+  .ctrl-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 4px;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 240, 255, 0.32);
+    background: rgba(13, 19, 46, 0.9);
+    color: var(--text);
+    font-weight: 800;
+    font-size: 0.74rem;
+    cursor: pointer;
+    transition: all 0.12s ease;
+    user-select: none;
+  }
+
+  .ctrl-btn small {
+    font-size: 0.58rem;
+    color: var(--cyan-soft);
+    font-weight: 700;
+    opacity: 0.85;
+  }
+
+  .ctrl-btn:hover, .ctrl-btn.active-key {
+    border-color: var(--cyan);
+    background: rgba(0, 240, 255, 0.2);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.55);
+    transform: translateY(-1px);
+  }
+
+  .ctrl-btn.axis-x { border-color: rgba(0, 240, 255, 0.42); }
+  .ctrl-btn.axis-y { border-color: rgba(168, 85, 255, 0.48); }
+  .ctrl-btn.axis-y small { color: #d3a6ff; }
+  .ctrl-btn.axis-z { border-color: rgba(255, 0, 212, 0.45); }
+  .ctrl-btn.axis-z small { color: #ff99ee; }
+
+  .drop-wide-btn {
+    width: 100%;
+    padding: 8px;
+    border-radius: 9px;
+    border: 1px solid var(--yellow);
+    background: linear-gradient(135deg, rgba(255, 233, 77, 0.22), rgba(255, 0, 212, 0.22));
+    color: var(--yellow);
+    font-weight: 900;
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    text-shadow: 0 0 8px rgba(255, 233, 77, 0.7);
+    box-shadow: 0 0 14px rgba(255, 233, 77, 0.25);
+    transition: all 0.14s ease;
+  }
+
+  .drop-wide-btn:hover, .drop-wide-btn:active, .drop-wide-btn.active-key {
+    background: linear-gradient(135deg, rgba(255, 233, 77, 0.42), rgba(255, 0, 212, 0.38));
+    box-shadow: 0 0 20px rgba(255, 233, 77, 0.65);
+    transform: scale(1.02);
+  }
+
+  .side-links {
+    display: flex;
+    gap: 5px;
+    width: 100%;
+  }
+
+  .mini-link-btn {
+    flex: 1;
+    padding: 6px 4px;
+    border-radius: 7px;
+    border: 1px solid rgba(168, 85, 255, 0.38);
+    background: rgba(12, 16, 38, 0.85);
+    color: var(--text-dim);
+    font-size: 0.68rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .mini-link-btn:hover {
+    color: var(--text);
+    border-color: var(--purple);
+    box-shadow: 0 0 10px rgba(168, 85, 255, 0.4);
+  }
+
+  /* Сенсорная мобильная панель управления */
+  #touchDock {
+    display: none;
+    flex-shrink: 0;
+    width: min(620px, 98vw);
+    margin: 0 auto 4px;
+    padding: 5px 6px;
+    background: var(--panel);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    border-radius: 12px;
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.15);
+    grid-template-columns: 1.25fr 0.85fr 1.15fr;
+    gap: 6px;
+    align-items: stretch;
+    z-index: 15;
+  }
+
+  .touch-rot-pad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 4px;
+  }
+
+  .touch-center-pad {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .touch-dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 4px;
+  }
+
+  .t-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 240, 255, 0.38);
+    background: rgba(14, 20, 48, 0.92);
+    color: var(--text);
+    font-weight: 900;
+    font-size: clamp(0.74rem, 2.8vw, 0.9rem);
+    touch-action: manipulation;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .t-btn:active {
+    background: rgba(0, 240, 255, 0.32);
+    box-shadow: 0 0 14px var(--cyan);
+    transform: scale(0.95);
+  }
+
+  .t-btn.rx { border-color: rgba(0, 240, 255, 0.5); color: var(--cyan); }
+  .t-btn.ry { border-color: rgba(168, 85, 255, 0.55); color: #d6adff; }
+  .t-btn.rz { border-color: rgba(255, 0, 212, 0.55); color: #ff92ec; }
+
+  .t-btn.drop-big {
+    flex: 1.3;
+    border-color: var(--yellow);
+    background: linear-gradient(135deg, rgba(255, 233, 77, 0.25), rgba(255, 0, 212, 0.25));
+    color: var(--yellow);
+    font-size: clamp(0.74rem, 2.7vw, 0.88rem);
+    text-shadow: 0 0 8px rgba(255, 233, 77, 0.75);
+  }
+
+  .t-btn.step-down {
+    flex: 0.85;
+    border-color: rgba(0, 255, 136, 0.48);
+    color: var(--green);
+    font-size: 0.72rem;
+  }
+
+  /* Оверлеи и модальные окна */
+  .overlay-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(5, 7, 18, 0.82);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(8px, 2vw, 20px);
+    padding-top: calc(var(--safe-top) + 10px);
+    padding-bottom: calc(var(--safe-bottom) + 10px);
+  }
+
+  .overlay-backdrop.hidden {
+    display: none !important;
+  }
+
+  #pauseOverlay {
+    background: rgba(5, 7, 18, 0.42);
+    backdrop-filter: blur(2px);
+  }
+
+  .modal-card {
+    width: min(760px, 96vw);
+    max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+    background: var(--panel-strong);
+    border: 1.5px solid rgba(0, 240, 255, 0.48);
+    border-radius: 18px;
+    padding: clamp(14px, 2.6vw, 26px);
+    box-shadow: 0 0 35px rgba(0, 240, 255, 0.25), 0 0 70px rgba(168, 85, 255, 0.2), inset 0 0 28px rgba(0, 240, 255, 0.06);
+    color: var(--text);
+    scrollbar-width: thin;
+    scrollbar-color: var(--cyan) rgba(10, 14, 34, 0.8);
+  }
+
+  .modal-card::-webkit-scrollbar {
+    width: 6px;
+  }
+  .modal-card::-webkit-scrollbar-thumb {
+    background: linear-gradient(var(--cyan), var(--purple));
+    border-radius: 99px;
+  }
+
+  /* Стартовая заставка (требования 3.12, 3.13 + благодарность внизу) */
+  .hero-header {
+    text-align: center;
+    margin-bottom: 12px;
+    position: relative;
+  }
+
+  .hero-badge {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--magenta-soft);
+    border: 1px solid rgba(255, 0, 212, 0.5);
+    background: rgba(255, 0, 212, 0.1);
+    box-shadow: 0 0 12px rgba(255, 0, 212, 0.3);
+    margin-bottom: 6px;
+  }
+
+  .hero-title {
+    font-size: clamp(1.75rem, 5vw, 2.9rem);
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    line-height: 1.05;
+    background: linear-gradient(90deg, var(--cyan), #ffffff 48%, var(--magenta));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 14px rgba(0, 240, 255, 0.65));
+  }
+
+  .hero-sub {
+    margin-top: 4px;
+    font-size: clamp(0.8rem, 1.8vw, 0.95rem);
+    color: var(--text-dim);
+  }
+
+  /* Краткая инструкция на заставке */
+  .quick-guide {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0;
+  }
+
+  .qg-item {
+    background: rgba(8, 13, 34, 0.85);
+    border: 1px solid rgba(0, 240, 255, 0.24);
+    border-radius: 11px;
+    padding: 8px 9px;
+    text-align: left;
+  }
+
+  .qg-icon {
+    font-size: 1.15rem;
+    margin-bottom: 3px;
+  }
+
+  .qg-title {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--cyan);
+    margin-bottom: 2px;
+  }
+
+  .qg-desc {
+    font-size: 0.69rem;
+    line-height: 1.32;
+    color: var(--text-dim);
+  }
+
+  .qg-desc b {
+    color: var(--yellow);
+  }
+
+  /* Селекторы параметров партии на заставке */
+  .config-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin: 12px 0;
+  }
+
+  .cfg-group {
+    background: rgba(7, 11, 28, 0.82);
+    border: 1px solid rgba(168, 85, 255, 0.28);
+    border-radius: 11px;
+    padding: 8px 10px;
+  }
+
+  .cfg-label {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--purple-soft);
+    margin-bottom: 6px;
+  }
+
+  .seg-row {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .seg-btn {
+    flex: 1 1 auto;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(15, 21, 50, 0.78);
+    color: var(--text-dim);
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s ease;
+  }
+
+  .seg-btn:hover {
+    color: var(--text);
+    border-color: rgba(0, 240, 255, 0.45);
+  }
+
+  .seg-btn.active {
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.26), rgba(168, 85, 255, 0.3));
+    border-color: var(--cyan);
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.45);
+    text-shadow: 0 0 6px rgba(0, 240, 255, 0.7);
+  }
+
+  .start-cta-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    margin: 14px 0 10px;
+  }
+
+  .primary-neon-btn {
+    width: min(380px, 100%);
+    padding: 13px 24px;
+    border-radius: 999px;
+    border: 1.5px solid var(--cyan);
+    background: linear-gradient(90deg, rgba(0, 240, 255, 0.28), rgba(168, 85, 255, 0.34), rgba(255, 0, 212, 0.28));
+    color: #ffffff;
+    font-size: clamp(1rem, 2.5vw, 1.2rem);
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    text-shadow: 0 0 10px var(--cyan);
+    box-shadow: 0 0 22px rgba(0, 240, 255, 0.55), inset 0 0 14px rgba(0, 240, 255, 0.25);
+    transition: transform 0.16s ease, box-shadow 0.2s ease;
+  }
+
+  .primary-neon-btn:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 0 32px rgba(0, 240, 255, 0.85), 0 0 50px rgba(255, 0, 212, 0.45);
+  }
+
+  .start-hint {
+    font-size: 0.74rem;
+    color: var(--text-dim);
+  }
+
+  .start-hint kbd {
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    background: rgba(0, 240, 255, 0.12);
+    color: var(--cyan);
+    font-weight: 800;
+    font-family: inherit;
+  }
+
+  .secondary-nav-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .sec-neon-btn {
+    padding: 7px 13px;
+    border-radius: 10px;
+    border: 1px solid rgba(168, 85, 255, 0.45);
+    background: rgba(14, 19, 44, 0.9);
+    color: var(--text);
+    font-size: 0.77rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .sec-neon-btn:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.4);
+  }
+
+  /* Блок благодарности разработчикам исходников внизу стартового меню */
+  .credits-footer {
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(0, 240, 255, 0.2);
+    text-align: center;
+    font-size: 0.72rem;
+    line-height: 1.48;
+    color: rgba(230, 247, 255, 0.74);
+  }
+
+  .credits-footer a {
+    color: var(--cyan);
+    font-weight: 700;
+    text-decoration: none;
+    border-bottom: 1px dashed rgba(0, 240, 255, 0.5);
+  }
+
+  .credits-footer a:hover {
+    color: var(--yellow);
+    border-bottom-color: var(--yellow);
+    text-shadow: 0 0 8px rgba(255, 233, 77, 0.6);
+  }
+
+  /* Внутреннее оформление модальных окон Инструкции, Ссылок, Настроек и Game Over */
+  .modal-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.25);
+  }
+
+  .modal-top h2 {
+    font-size: clamp(1.1rem, 2.8vw, 1.45rem);
+    font-weight: 900;
+    color: var(--cyan);
+    text-shadow: 0 0 10px rgba(0, 240, 255, 0.65);
+    letter-spacing: 0.05em;
+  }
+
+  .close-modal-btn {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 51, 85, 0.55);
+    background: rgba(255, 51, 85, 0.14);
+    color: #ff99aa;
+    font-weight: 800;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+
+  .close-modal-btn:hover {
+    background: rgba(255, 51, 85, 0.3);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(255, 51, 85, 0.55);
+  }
+
+  .doc-section {
+    margin-bottom: 14px;
+    padding: 11px 13px;
+    border-radius: 12px;
+    background: rgba(7, 11, 28, 0.78);
+    border: 1px solid rgba(0, 240, 255, 0.18);
+  }
+
+  .doc-section h3 {
+    font-size: 0.92rem;
+    color: var(--yellow);
+    margin-bottom: 6px;
+    text-shadow: 0 0 8px rgba(255, 233, 77, 0.45);
+  }
+
+  .doc-section p, .doc-section li {
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text);
+  }
+
+  .doc-section ul {
+    padding-left: 18px;
+    margin-top: 5px;
+  }
+
+  .doc-section li + li {
+    margin-top: 4px;
+  }
+
+  .axis-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .axis-card {
+    padding: 8px;
+    border-radius: 9px;
+    background: rgba(13, 19, 46, 0.88);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    font-size: 0.76rem;
+    line-height: 1.38;
+  }
+
+  .axis-card strong {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 0.82rem;
+  }
+
+  /* Карточки внешних ресурсов в разделе «Об игре и реализации» */
+  .links-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-top: 8px;
+  }
+
+  .ext-card {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: rgba(12, 18, 44, 0.9);
+    border: 1px solid rgba(0, 240, 255, 0.32);
+    color: var(--text);
+    text-decoration: none;
+    transition: all 0.16s ease;
+  }
+
+  .ext-card:hover {
+    border-color: var(--cyan);
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.45);
+    transform: translateY(-2px);
+  }
+
+  .ext-card-title {
+    font-weight: 800;
+    font-size: 0.85rem;
+    color: var(--cyan);
+    margin-bottom: 3px;
+  }
+
+  .ext-card-url {
+    font-size: 0.68rem;
+    color: var(--yellow);
+    margin-bottom: 4px;
+    word-break: break-all;
+  }
+
+  .ext-card-desc {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    line-height: 1.35;
+  }
+
+  /* Настройка клавиш */
+  .keymap-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin: 10px 0 14px;
+  }
+
+  .key-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: rgba(8, 12, 30, 0.86);
+    border: 1px solid rgba(168, 85, 255, 0.3);
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .key-row:hover {
+    border-color: var(--cyan);
+  }
+
+  .key-row.listening {
+    border-color: var(--yellow);
+    background: rgba(255, 233, 77, 0.15);
+    box-shadow: 0 0 14px rgba(255, 233, 77, 0.45);
+  }
+
+  .key-row-lbl {
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .key-row-val {
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(0, 240, 255, 0.15);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    color: var(--cyan);
+    font-size: 0.76rem;
+    font-weight: 900;
+  }
+
+  .toggle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    background: rgba(8, 12, 30, 0.82);
+    border: 1px solid rgba(0, 240, 255, 0.22);
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .switch-pill {
+    padding: 5px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--green);
+    background: rgba(0, 255, 136, 0.18);
+    color: var(--green);
+    font-weight: 900;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+
+  .switch-pill.off {
+    border-color: rgba(255, 51, 85, 0.55);
+    background: rgba(255, 51, 85, 0.15);
+    color: var(--red-soft);
+  }
+
+  /* Карточки Паузы и Конца игры */
+  .compact-card {
+    width: min(440px, 94vw);
+    text-align: center;
+  }
+
+  .gameover-score-box {
+    margin: 14px 0;
+    padding: 14px;
+    border-radius: 14px;
+    background: rgba(6, 9, 25, 0.9);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    box-shadow: inset 0 0 22px rgba(0, 240, 255, 0.1);
+  }
+
+  .gameover-big-score {
+    font-size: clamp(2.1rem, 7vw, 3.2rem);
+    font-weight: 900;
+    color: var(--cyan);
+    text-shadow: 0 0 18px rgba(0, 240, 255, 0.85);
+    line-height: 1.1;
+    margin: 4px 0;
+  }
+
+  .gameover-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .go-stat {
+    padding: 7px 5px;
+    border-radius: 9px;
+    background: rgba(14, 20, 48, 0.8);
+    border: 1px solid rgba(168, 85, 255, 0.28);
+  }
+
+  .go-stat span {
+    display: block;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .go-stat b {
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: var(--yellow);
+  }
+
+  /* Локальная таблица рекордов (резервная, если открыто автономно без LeaderboardUI) */
+  .lb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    margin-top: 8px;
+  }
+
+  .lb-table th, .lb-table td {
+    padding: 8px 8px;
+    text-align: left;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.15);
+  }
+
+  .lb-table th {
+    color: var(--cyan);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .lb-table td.score-col {
+    font-weight: 900;
+    color: var(--yellow);
+    text-align: right;
+  }
+
+  /* Адаптивность для планшетов и смартфонов */
+  @media (max-width: 900px) {
+    #sidePanel {
+      display: none !important;
+    }
+    #touchDock {
+      display: grid;
+    }
+    .quick-guide {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .hud-row.row-1 {
+      grid-template-columns: 1fr 1fr auto;
+    }
+    #globalStatCell {
+      display: none;
+    }
+    .hud-row.row-2 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    #modeStatCell {
+      display: none;
+    }
+    .config-grid, .links-grid, .keymap-grid, .axis-cards {
+      grid-template-columns: 1fr;
+    }
+    .stat-cell {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
+      padding: 3px 6px;
+    }
+    header .logo {
+      font-size: 0.88rem;
+      letter-spacing: 0.05em;
+    }
+    header .chip {
+      padding: 4px 7px;
+      font-size: 0.66rem;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- Динамичное визуальное оформление за пределами игрового поля -->
+<canvas id="bgCanvas"></canvas>
+
+<div id="appShell">
+  <!-- Стандартная шапка платформы NEON ARCADE -->
+  <header>
+    <div class="logo">NEON BLOCKOUT</div>
+    <div class="header-right">
+      <div class="chip lb" id="lbHeaderBtn">🏆 ЛИДЕРЫ</div>
+      <div class="chip user" id="userChip">ИГРОК</div>
+      <div class="chip menu" id="menuBtn">◀ МЕНЮ</div>
+    </div>
+  </header>
+
+  <!-- Верхний UI в две строки с крупными жирными цифрами -->
+  <section id="topHud" aria-label="Панель игровой статистики">
+    <div class="hud-row row-1">
+      <div class="stat-cell">
+        <span class="stat-label">Очки</span>
+        <span class="stat-value c-cyan" id="hudScore">0</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-label">Личный рекорд</span>
+        <span class="stat-value c-yellow" id="hudMyBest">0</span>
+      </div>
+      <div class="stat-cell" id="globalStatCell">
+        <span class="stat-label">Мировой <small class="stat-sub" id="hudGlobalUser"></small></span>
+        <span class="stat-value c-magenta" id="hudGlobalBest">0</span>
+      </div>
+      <div class="hud-actions">
+        <button type="button" class="icon-btn" id="soundBtn" title="Включить / отключить звук">🔊</button>
+        <button type="button" class="icon-btn" id="fullscreenBtn" title="Полноэкранный режим">⛶</button>
+        <button type="button" class="icon-btn" id="pauseBtn" title="Пауза (P)">⏸</button>
+        <button type="button" class="icon-btn" id="openHomeBtn" title="Настройки и заставка">☰</button>
+      </div>
+    </div>
+
+    <div class="hud-row row-2">
+      <div class="stat-cell">
+        <span class="stat-label">Уровень</span>
+        <span class="stat-value c-green" id="hudLevel">0</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-label">Фигуры</span>
+        <span class="stat-value c-purple" id="hudPieces">0</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-label">Слои</span>
+        <span class="stat-value c-cyan" id="hudLayers">0</span>
+      </div>
+      <div class="stat-cell milestone-wrap">
+        <span class="stat-label">Рубеж</span>
+        <span class="stat-value c-yellow" id="hudMilestone">100</span>
+        <div class="milestone-bar" id="milestoneBar"></div>
+      </div>
+      <div class="stat-cell" id="modeStatCell">
+        <span class="stat-label">Шахта</span>
+        <span class="stat-value c-magenta" id="hudPitInfo">5×5×10</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Центральная игровая арена -->
+  <main id="stage">
+    <!-- Левая колонка глубины ярусов шахты -->
+    <aside id="depthPanel" title="Заполненность ярусов шахты по глубине">
+      <span class="depth-title">СЛОИ</span>
+      <canvas id="columnCanvas"></canvas>
+      <span class="depth-foot" id="depthCountLabel">0/10</span>
+    </aside>
+
+    <!-- 3D-шахта -->
+    <div id="pitFrame">
+      <canvas id="pitCanvas"></canvas>
+      <div id="bannerStack"></div>
+    </div>
+
+    <!-- Правая панель (ПК): голограмма следующей фигуры и кнопки 3D-вращения -->
+    <aside id="sidePanel">
+      <div class="panel-box">
+        <div class="panel-heading">Следующая фигура</div>
+        <canvas id="nextCanvas" width="224" height="184"></canvas>
+      </div>
+
+      <div class="panel-box" style="width:100%;">
+        <div class="panel-heading">3D-вращение (X · Y · Z)</div>
+        <div class="rot-grid">
+          <button type="button" class="ctrl-btn axis-x" data-action="A+">X+<small>Q</small></button>
+          <button type="button" class="ctrl-btn axis-y" data-action="B-">Y-<small>W</small></button>
+          <button type="button" class="ctrl-btn axis-z" data-action="C-">Z-<small>E</small></button>
+          <button type="button" class="ctrl-btn axis-x" data-action="A-">X-<small>A</small></button>
+          <button type="button" class="ctrl-btn axis-y" data-action="B+">Y+<small>S</small></button>
+          <button type="button" class="ctrl-btn axis-z" data-action="C+">Z+<small>D</small></button>
+        </div>
+        <button type="button" class="drop-wide-btn" data-action="DROP" style="margin-top:7px;">⚡ СБРОС (ПРОБЕЛ)</button>
+      </div>
+
+      <div class="side-links">
+        <button type="button" class="mini-link-btn" id="sideHelpBtn">📖 Правила</button>
+        <button type="button" class="mini-link-btn" id="sideKeysBtn">⌨ Клавиши</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Мобильная сенсорная док-панель (дополняет жесты свайпов и перетаскивания по шахте) -->
+  <section id="touchDock" aria-label="Сенсорное управление">
+    <div class="touch-rot-pad">
+      <button type="button" class="t-btn rx" data-action="A+">X↻</button>
+      <button type="button" class="t-btn ry" data-action="B-">Y↺</button>
+      <button type="button" class="t-btn rz" data-action="C-">Z↺</button>
+      <button type="button" class="t-btn rx" data-action="A-">X↺</button>
+      <button type="button" class="t-btn ry" data-action="B+">Y↻</button>
+      <button type="button" class="t-btn rz" data-action="C+">Z↻</button>
+    </div>
+    <div class="touch-center-pad">
+      <button type="button" class="t-btn drop-big" data-action="DROP">⚡ СБРОС</button>
+      <button type="button" class="t-btn step-down" data-action="Z+">▾ ВНИЗ +1</button>
+    </div>
+    <div class="touch-dpad">
+      <span></span>
+      <button type="button" class="t-btn" data-action="Y-">▲</button>
+      <span></span>
+      <button type="button" class="t-btn" data-action="X-">◀</button>
+      <button type="button" class="t-btn" data-action="Y+">▼</button>
+      <button type="button" class="t-btn" data-action="X+">▶</button>
+    </div>
+  </section>
+</div>
+
+<!-- ==================== СТАРТОВАЯ ЗАСТАВКА ==================== -->
+<div class="overlay-backdrop" id="startOverlay">
+  <div class="modal-card">
+    <div class="hero-header">
+      <div class="hero-badge">3D SPATIAL TETRIS · NEON ARCADE</div>
+      <h1 class="hero-title">NEON BLOCKOUT</h1>
+      <p class="hero-sub">Легендарная трёхмерная головоломка в киберпанк-исполнении: укладывай поликубы на дне глубокой шахты!</p>
+    </div>
+
+    <!-- Краткая инструкция прямо на заставке -->
+    <div class="quick-guide">
+      <div class="qg-item">
+        <div class="qg-icon">🕹️</div>
+        <div class="qg-title">Перемещение</div>
+        <div class="qg-desc"><b>Стрелки</b> на ПК или <b>перетаскивание / свайпы</b> пальцем по 3D-шахте на телефоне.</div>
+      </div>
+      <div class="qg-item">
+        <div class="qg-icon">🔄</div>
+        <div class="qg-title">3D-вращение</div>
+        <div class="qg-desc">Клавиши <b>Q/A</b> (ось X), <b>W/S</b> (ось Y), <b>E/D</b> (ось Z), одиночный тап или кнопки осей.</div>
+      </div>
+      <div class="qg-item">
+        <div class="qg-icon">⚡</div>
+        <div class="qg-title">Лазерный сброс</div>
+        <div class="qg-desc"><b>Пробел</b> или <b>двойной тап</b> по шахте мгновенно сбрасывает фигуру с бонусом очков!</div>
+      </div>
+      <div class="qg-item">
+        <div class="qg-icon">💥</div>
+        <div class="qg-title">Слои и рубежи</div>
+        <div class="qg-desc">Заполняй целые ярусы без пустот для взрывной очистки и бери рубежи <b>каждые 100 очков</b>!</div>
+      </div>
+    </div>
+
+    <!-- Выбор настроек сложности -->
+    <div class="config-grid">
+      <div class="cfg-group">
+        <div class="cfg-label">Набор фигур (Сложность геометрии)</div>
+        <div class="seg-row" id="setSelector">
+          <button type="button" class="seg-btn active" data-val="flat">Плоский (Flat)</button>
+          <button type="button" class="seg-btn" data-val="basic">Базовый (3D)</button>
+          <button type="button" class="seg-btn" data-val="extended">Расширенный</button>
+        </div>
+      </div>
+
+      <div class="cfg-group">
+        <div class="cfg-label">Размер 3D-шахты (Ширина × Высота × Глубина)</div>
+        <div class="seg-row" id="pitSelector">
+          <button type="button" class="seg-btn" data-val="3x3x10">3×3×10</button>
+          <button type="button" class="seg-btn active" data-val="5x5x10">5×5×10</button>
+          <button type="button" class="seg-btn" data-val="5x5x12">5×5×12</button>
+        </div>
+      </div>
+
+      <div class="cfg-group">
+        <div class="cfg-label">Начальный уровень скорости</div>
+        <div class="seg-row" id="levelSelector">
+          <button type="button" class="seg-btn active" data-val="0">0</button>
+          <button type="button" class="seg-btn" data-val="1">1</button>
+          <button type="button" class="seg-btn" data-val="2">2</button>
+          <button type="button" class="seg-btn" data-val="3">3</button>
+          <button type="button" class="seg-btn" data-val="4">4</button>
+        </div>
+      </div>
+
+      <div class="cfg-group">
+        <div class="cfg-label">Анимация поворота фигур</div>
+        <div class="seg-row" id="rotSpeedSelector">
+          <button type="button" class="seg-btn" data-val="slow">Плавная</button>
+          <button type="button" class="seg-btn active" data-val="medium">Быстрая</button>
+          <button type="button" class="seg-btn" data-val="fast">Мгновенная</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="start-cta-row">
+      <button type="button" class="primary-neon-btn" id="startGameBtn">▶ НАЧАТЬ ИГРУ</button>
+      <div class="start-hint">На ПК также можно нажать <kbd>B</kbd> или <kbd>Enter</kbd> · Пауза — <kbd>P</kbd> · Выход — <kbd>Esc</kbd></div>
+    </div>
+
+    <div class="secondary-nav-row">
+      <button type="button" class="sec-neon-btn" id="openHelpBtn">📖 Подробная инструкция</button>
+      <button type="button" class="sec-neon-btn" id="openSettingsBtn">⌨ Настройки и клавиши</button>
+      <button type="button" class="sec-neon-btn" id="openAboutBtn">🌐 История, Вики и реализации</button>
+      <button type="button" class="sec-neon-btn" id="openLbFromStartBtn">🏆 Таблица лидеров</button>
+    </div>
+
+    <!-- Обязательный блок благодарности и указания сайта разработчика исходников -->
+    <footer class="credits-footer">
+      Огромная благодарность проекту <a href="https://blockout.nu/" target="_blank" rel="noopener noreferrer">blockout.nu</a> (<strong>Magnus Ivarsson</strong>) и автору HTML5-движка CubeOut (<strong>Branislav Ulicny / AlteredQualia</strong>), чьи открытые исходники легли в основу данной версии!<br>
+      Оригинальная игра <em>BlockOut</em> создана в 1989 г. (Aleksander Ustaszewski &amp; Mirosław Zabłocki, California Dreams). <em>Blockout®</em> — зарегистрированная торговая марка Kadon Enterprises, Inc. Все права на оригинальные концепции принадлежат их авторам.
+    </footer>
+  </div>
+</div>
+
+<!-- ==================== МОДАЛКА: ПОДРОБНАЯ ИНСТРУКЦИЯ ==================== -->
+<div class="overlay-backdrop hidden" id="helpModal">
+  <div class="modal-card">
+    <div class="modal-top">
+      <h2>📖 Инструкция по игре NEON BLOCKOUT</h2>
+      <button type="button" class="close-modal-btn" data-close="helpModal">✕ Закрыть</button>
+    </div>
+
+    <div class="doc-section">
+      <h3>1. Цель игры и устройство 3D-шахты</h3>
+      <p>Вы смотрите сверху вниз в прямоугольную трёхмерную шахту (колодец), разделённую на клеточные уровни глубины. Сверху появляются объёмные фигуры из соединённых кубиков — <strong>поликубы</strong> — и постепенно падают на дно.</p>
+      <ul>
+        <li>Перемещайте и вращайте падающую фигуру в трёх измерениях так, чтобы кубики плотно укладывались на дно шахты без пустот.</li>
+        <li>Как только любой горизонтальный ярус шахты (например, сетка <code>5×5 = 25</code> кубиков) заполняется целиком, он взрывается в неоновой вспышке и исчезает, а все лежащие выше кубики опускаются на один уровень глубже.</li>
+        <li>Слева от шахты расположена <strong>цветовая шкала слоёв</strong>: каждый ярус глубины имеет свой уникальный цвет, чтобы вы легко считывали высоту башни. Игра заканчивается, когда уложенные блоки достигают самого верхнего края шахты.</li>
+      </ul>
+    </div>
+
+    <div class="doc-section">
+      <h3>2. Трёхмерное вращение в осях X, Y и Z</h3>
+      <p>Главная особенность BlockOut — каждая фигура может вращаться вокруг всех трёх пространственных осей на 90°:</p>
+      <div class="axis-cards">
+        <div class="axis-card">
+          <strong class="c-cyan">Ось X — клавиши Q / A</strong>
+          Кувырок фигуры «на себя» и «от себя» (верхний край наклоняется вглубь шахты или поднимается к вам).
+        </div>
+        <div class="axis-card">
+          <strong class="c-purple">Ось Y — клавиши W / S</strong>
+          Боковой кувырок «влево» и «вправо» (левый или правый край фигуры уходит вниз ко дну шахты).
+        </div>
+        <div class="axis-card">
+          <strong class="c-magenta">Ось Z — клавиши E / D</strong>
+          Плоский поворот в плоскости экрана против часовой (<code>E</code>) и по часовой стрелке (<code>D</code>), как в классическом Тетрисе.
+        </div>
+      </div>
+    </div>
+
+    <div class="doc-section">
+      <h3>3. Наборы фигур (Режимы геометрии)</h3>
+      <ul>
+        <li><strong>Плоский (Flat Fun)</strong> — 8 плоских фигур толщиной в 1 куб (от 1 до 4 кубиков). Лучший выбор для знакомства с 3D-перспективой и освоения осей вращения.</li>
+        <li><strong>Базовый (3D Mania)</strong> — 7 классических фигур из 3–4 кубиков, включая настоящие трёхмерные уголки (с зеркальными парами). Золотой стандарт турниров BlockOut.</li>
+        <li><strong>Расширенный (Out of Control)</strong> — полный набор из <strong>41 поликуба</strong> размером до 5 кубиков включительно. Настоящее испытание пространственного мышления!</li>
+      </ul>
+    </div>
+
+    <div class="doc-section">
+      <h3>4. Управление на компьютере и смартфоне</h3>
+      <ul>
+        <li><strong>На ПК (Клавиатура — работает в русской и английской раскладке!):</strong> Стрелки — сдвиг по горизонтали/вертикали, <code>Q/A</code>, <code>W/S</code>, <code>E/D</code> — вращение, <code>Z</code> — опустить на 1 ярус вниз, <code>Пробел</code> — мгновенный сброс, <code>P</code> — пауза, <code>Esc</code> — выход. Все клавиши можно переназначить в настройках!</li>
+        <li><strong>На ПК (Мышь):</strong> Перетаскивайте фигуру зажатой кнопкой мыши прямо по клеткам 3D-шахты, колёсиком мыши вращайте в плоскости Z, двойным кликом сбрасывайте вниз, либо используйте кнопки на правой панели.</li>
+        <li><strong>На смартфоне и планшете:</strong> Перетаскивайте палец прямо по 3D-шахте (свайпы/drag двигают фигуру за пальцем), одиночный тап по шахте поворачивает фигуру по оси Z, <strong>двойной тап</strong> делает лазерный сброс, а нижняя сенсорная панель даёт мгновенный доступ ко всем 6 направлениям 3D-вращения!</li>
+      </ul>
+    </div>
+
+    <div class="doc-section">
+      <h3>5. Подсчёт очков, комбо и тактические советы</h3>
+      <ul>
+        <li>Очки начисляются за каждый уложенный куб, за высоту стремительного лазерного сброса, а также крупным бонусом за очистку ярусов (очистка 2, 3 и более слоёв одним ходом даёт кратный комбо-множитель, а полная расчистка колодца приносит бонус <strong>«Чистая шахта +100»</strong>!).</li>
+        <li>Каждые <strong>100 очков</strong> вы берёте новый энергетический рубеж, а каждые 50 уложенных фигур скорость падения возрастает (уровни 0–4).</li>
+        <li><strong>Совет мастеров:</strong> никогда не накрывайте пустую клетку сверху нависающей «крышей», если рядом ещё есть место. Старайтесь заполнять слой с углов к центру и сверяйтесь с жёлтым 3D-контуром тени на дне шахты!</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== МОДАЛКА: ИСТОРИЯ, БЛАГОДАРНОСТИ И ССЫЛКИ ==================== -->
+<div class="overlay-backdrop hidden" id="aboutModal">
+  <div class="modal-card">
+    <div class="modal-top">
+      <h2>🌐 История BlockOut, авторы и реализации</h2>
+      <button type="button" class="close-modal-btn" data-close="aboutModal">✕ Закрыть</button>
+    </div>
+
+    <div class="doc-section">
+      <h3>Легенда 1989 года</h3>
+      <p>Оригинальная игра <strong>BlockOut</strong> была разработана в 1989 году польскими программистами <strong>Александром Усташевским</strong> (Aleksander Ustaszewski) и <strong>Мирославом Заблоцким</strong> (Mirosław Zabłocki) и издана компанией <em>California Dreams</em> для MS-DOS, Amiga, Atari ST, Sega Mega Drive, аркадных автоматов и других платформ. Игра стала первым культовым трёхмерным развитием идеи «Тетриса» и завоевала миллионы поклонников по всему миру.</p>
+    </div>
+
+    <div class="doc-section">
+      <h3>Благодарность разработчикам исходников</h3>
+      <p>Данная неоновая адаптация создана для платформы <strong>NEON ARCADE</strong> на основе открытых браузерных исходников проекта <strong>blockout.nu</strong>, который развивает шведский физик-инженер и энтузиаст классического BlockOut <strong>Magnus Ivarsson</strong>, а также раннего HTML5-эксперимента <strong>CubeOut</strong> от <strong>Branislav Ulicny (AlteredQualia)</strong> и доработок сообщества (<em>dimanionut</em>, <em>sourav_malo</em>).</p>
+      <p style="margin-top:6px;">Мы выражаем искреннюю признательность авторам за сохранение и популяризацию легендарной 3D-головоломки в вебе! Все права на оригинальную торговую марку <em>Blockout®</em> принадлежат компании <strong>Kadon Enterprises, Inc.</strong></p>
+    </div>
+
+    <div class="doc-section">
+      <h3>Энциклопедия и другие реализации BlockOut</h3>
+      <div class="links-grid">
+        <a class="ext-card" href="https://blockout.nu/" target="_blank" rel="noopener noreferrer">
+          <div class="ext-card-title">🌍 BlockOut.nu — Оригинальный веб-порт</div>
+          <div class="ext-card-url">https://blockout.nu/</div>
+          <div class="ext-card-desc">Сайт Магнуса Иварссона, чьи исходники послужили базой для нашей версии. Классический браузерный BlockOut и мировые рекорды.</div>
+        </a>
+
+        <a class="ext-card" href="https://ru.wikipedia.org/wiki/Blockout" target="_blank" rel="noopener noreferrer">
+          <div class="ext-card-title">📚 Википедия (RU) — Blockout</div>
+          <div class="ext-card-url">https://ru.wikipedia.org/wiki/Blockout</div>
+          <div class="ext-card-desc">Статья на русском языке об истории создания оригинальной игры 1989 года, платформах, правилах и отзывах прессы.</div>
+        </a>
+
+        <a class="ext-card" href="https://en.wikipedia.org/wiki/Blockout" target="_blank" rel="noopener noreferrer">
+          <div class="ext-card-title">📚 Wikipedia (EN) — Blockout</div>
+          <div class="ext-card-url">https://en.wikipedia.org/wiki/Blockout</div>
+          <div class="ext-card-desc">Подробная англоязычная энциклопедическая статья об аркадных и домашних портах BlockOut от California Dreams и Technōs.</div>
+        </a>
+
+        <a class="ext-card" href="https://www.blockout.net/blockout2/" target="_blank" rel="noopener noreferrer">
+          <div class="ext-card-title">💻 BlockOut II (OpenGL Remake)</div>
+          <div class="ext-card-url">https://www.blockout.net/blockout2/</div>
+          <div class="ext-card-desc">Знаменитая бесплатная Open-Source реализация от Jean-Luc Pons для Windows и Linux с точнейшей физикой, реплеями и форумом профи.</div>
+        </a>
+
+        <a class="ext-card" href="https://www.gamepuzzles.com/" target="_blank" rel="noopener noreferrer">
+          <div class="ext-card-title">🧩 Kadon Enterprises (Gamepuzzles)</div>
+          <div class="ext-card-url">https://www.gamepuzzles.com/</div>
+          <div class="ext-card-desc">Официальный сайт правообладателя торговой марки Blockout® и создателей физических деревянных и акриловых поликубических головоломок.</div>
+        </a>
+
+        <a class="ext-card" href="https://experiments.withgoogle.com/cubeout" target="_blank" rel="noopener noreferrer">
+          <div class="ext-card-title">✨ CubeOut (Chrome Experiments)</div>
+          <div class="ext-card-url">https://experiments.withgoogle.com/cubeout</div>
+          <div class="ext-card-desc">Исторический ранний HTML5 Canvas ремейк от AlteredQualia (Branislav Ulicny), заложивший фундамент векторного 3D-рендеринга шахты.</div>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== МОДАЛКА: НАСТРОЙКИ И КЛАВИШИ ==================== -->
+<div class="overlay-backdrop hidden" id="settingsModal">
+  <div class="modal-card">
+    <div class="modal-top">
+      <h2>⌨ Настройки и управление</h2>
+      <button type="button" class="close-modal-btn" data-close="settingsModal">✕ Закрыть</button>
+    </div>
+
+    <div class="toggle-list">
+      <div class="toggle-row">
+        <span>Показывать 3D-тень падения фигуры на дне шахты</span>
+        <button type="button" class="switch-pill" id="ghostToggleBtn">ВКЛ</button>
+      </div>
+      <div class="toggle-row">
+        <span>Звуковые эффекты и неоновый синтезатор</span>
+        <button type="button" class="switch-pill" id="soundModalToggleBtn">ВКЛ</button>
+      </div>
+    </div>
+
+    <p style="font-size:0.78rem; color:var(--text-dim); margin-bottom:6px;">
+      Нажмите на любое действие ниже, а затем нажмите желаемую клавишу на клавиатуре (работает независимо от выбранного языка раскладки RU/EN):
+    </p>
+
+    <div class="keymap-grid" id="keymapList"></div>
+
+    <div class="secondary-nav-row" style="margin-top:12px; margin-bottom:0;">
+      <button type="button" class="sec-neon-btn" id="resetKeysBtn">↺ По умолчанию</button>
+      <button type="button" class="primary-neon-btn" id="saveKeysBtn" style="width:auto; padding:9px 26px; font-size:0.9rem;">✓ Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== ОВЕРЛЕЙ ПАУЗЫ ==================== -->
+<div class="overlay-backdrop hidden" id="pauseOverlay">
+  <div class="modal-card compact-card">
+    <div class="hero-badge">ИГРА ПРИОСТАНОВЛЕНА</div>
+    <h2 style="font-size:1.8rem; font-weight:900; color:var(--cyan); text-shadow:0 0 12px var(--cyan); margin:6px 0 14px;">ПАУЗА</h2>
+    <div style="display:flex; flex-direction:column; gap:9px; align-items:center;">
+      <button type="button" class="primary-neon-btn" id="resumeGameBtn">▶ ПРОДОЛЖИТЬ</button>
+      <button type="button" class="sec-neon-btn" id="restartFromPauseBtn" style="width:100%;">🔄 Начать заново</button>
+      <button type="button" class="sec-neon-btn" id="toStartFromPauseBtn" style="width:100%;">🏠 В стартовое меню</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== ОВЕРЛЕЙ ЗАВЕРШЕНИЯ ИГРЫ ==================== -->
+<div class="overlay-backdrop hidden" id="gameOverOverlay">
+  <div class="modal-card compact-card">
+    <div class="hero-badge" id="goBadge" style="border-color:var(--red); color:var(--red-soft);">ШАХТА ЗАПОЛНЕНА</div>
+    <h2 id="goTitle" style="font-size:1.75rem; font-weight:900; color:var(--text); margin-top:4px;">ИГРА ОКОНЧЕНА</h2>
+    <p id="goPlayerLine" style="font-size:0.82rem; color:var(--text-dim); margin-top:3px;">Игрок: ГОСТЬ</p>
+
+    <div class="gameover-score-box">
+      <div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--text-dim);">Набрано очков</div>
+      <div class="gameover-big-score" id="goFinalScore">0</div>
+      <div id="goNewRecordTag" style="display:none; font-size:0.82rem; font-weight:900; color:var(--yellow); text-shadow:0 0 10px var(--yellow);">🏆 НОВЫЙ ЛИЧНЫЙ РЕКОРД!</div>
+
+      <div class="gameover-stats-grid">
+        <div class="go-stat">
+          <span>Фигуры</span>
+          <b id="goPieces">0</b>
+        </div>
+        <div class="go-stat">
+          <span>Слои</span>
+          <b id="goLayers">0</b>
+        </div>
+        <div class="go-stat">
+          <span>Режим</span>
+          <b id="goMode" style="font-size:0.82rem;">5×5×10</b>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:9px; align-items:center;">
+      <button type="button" class="primary-neon-btn" id="playAgainBtn">🔄 ИГРАТЬ СНОВА</button>
+      <div style="display:flex; gap:8px; width:100%;">
+        <button type="button" class="sec-neon-btn" id="goLbBtn" style="flex:1;">🏆 Лидеры</button>
+        <button type="button" class="sec-neon-btn" id="goMenuBtn" style="flex:1;">⚙ В заставку</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== ЛОКАЛЬНАЯ МОДАЛКА РЕКОРДОВ (FALLBACK) ==================== -->
+<div class="overlay-backdrop hidden" id="localLbModal">
+  <div class="modal-card compact-card" style="width:min(540px, 95vw);">
+    <div class="modal-top">
+      <h2>🏆 Лучшие результаты</h2>
+      <button type="button" class="close-modal-btn" data-close="localLbModal">✕ Закрыть</button>
+    </div>
+    <div id="localLbBody"></div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  'use strict';
+
+  const GAME_ID = 'blockout';
+  const LS_SETTINGS_KEY = 'neon_blockout_settings_v1';
+  const LS_KEYMAP_KEY = 'neon_blockout_keymap_v1';
+  const LS_BEST_KEY = 'neon_blockout_best_v1';
+  const LS_HISTORY_KEY = 'neon_blockout_history_v1';
+
+  // =========================================================================
+  // 1. ИНТЕГРАЦИЯ С ПЛАТФОРМОЙ NEON ARCADE (Auth / Leaderboard / LeaderboardUI)
+  // =========================================================================
+  const currentPlayer = (typeof Auth !== 'undefined' && Auth && typeof Auth.get === 'function')
+    ? Auth.get()
+    : null;
+
+  const userChip = document.getElementById('userChip');
+  if (userChip) {
+    userChip.textContent = currentPlayer ? `👤 ${currentPlayer}` : 'ГОСТЬ';
+  }
+
+  function openLeaderboard() {
+    if (typeof LeaderboardUI !== 'undefined' && LeaderboardUI && typeof LeaderboardUI.open === 'function') {
+      LeaderboardUI.open(GAME_ID);
+    } else {
+      renderLocalLeaderboardModal();
+      document.getElementById('localLbModal')?.classList.remove('hidden');
+    }
+  }
+
+  document.getElementById('lbHeaderBtn')?.addEventListener('click', openLeaderboard);
+  document.getElementById('openLbFromStartBtn')?.addEventListener('click', openLeaderboard);
+  document.getElementById('goLbBtn')?.addEventListener('click', openLeaderboard);
+
+  document.getElementById('menuBtn')?.addEventListener('click', () => {
+    window.location.href = 'index.html';
+  });
+
+  let cachedMyBest = 0;
+  let cachedGlobalBest = 0;
+  let cachedGlobalUser = '';
+
+  function getLocalBest() {
+    return parseInt(localStorage.getItem(LS_BEST_KEY) || '0', 10) || 0;
+  }
+
+  function saveLocalHistory(score, pitStr, setStr, levelNum) {
+    if (score <= 0) return;
+    if (score > getLocalBest()) {
+      localStorage.setItem(LS_BEST_KEY, String(score));
+    }
+    try {
+      const raw = JSON.parse(localStorage.getItem(LS_HISTORY_KEY) || '[]');
+      const list = Array.isArray(raw) ? raw : [];
+      list.push({
+        user: currentPlayer || 'ГОСТЬ',
+        score,
+        pit: pitStr,
+        set: setStr,
+        level: levelNum,
+        date: new Date().toLocaleDateString('ru-RU')
+      });
+      list.sort((a, b) => b.score - a.score);
+      localStorage.setItem(LS_HISTORY_KEY, JSON.stringify(list.slice(0, 20)));
+    } catch (_) {}
+  }
+
+  function renderLocalLeaderboardModal() {
+    const box = document.getElementById('localLbBody');
+    if (!box) return;
+    let list = [];
+    try {
+      list = JSON.parse(localStorage.getItem(LS_HISTORY_KEY) || '[]') || [];
+    } catch (_) {}
+    if (!list.length) {
+      box.innerHTML = '<p style="padding:18px 0; color:var(--text-dim); font-size:0.86rem;">Пока нет сохранённых партий. Сыграйте раунд, чтобы установить первый рекорд!</p>';
+      return;
+    }
+    const setNames = { flat: 'Плоский', basic: 'Базовый', extended: 'Расшир.' };
+    const rows = list.slice(0, 10).map((item, idx) => `
+      <tr>
+        <td>#${idx + 1}</td>
+        <td>${escapeHtml(item.user)}</td>
+        <td>${escapeHtml(item.pit)} · ${escapeHtml(setNames[item.set] || item.set)}</td>
+        <td class="score-col">${formatInt(item.score)}</td>
+      </tr>
+    `).join('');
+    box.innerHTML = `
+      <table class="lb-table">
+        <thead><tr><th>#</th><th>Игрок</th><th>Режим</th><th style="text-align:right;">Очки</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+  }
+
+  function loadStats() {
+    let platformBest = 0;
+    let globalRec = null;
+    if (typeof Leaderboard !== 'undefined' && Leaderboard) {
+      if (typeof Leaderboard.getPlayerBest === 'function') {
+        platformBest = Number(Leaderboard.getPlayerBest(GAME_ID, currentPlayer)) || 0;
+      }
+      if (typeof Leaderboard.getGlobalRecord === 'function') {
+        globalRec = Leaderboard.getGlobalRecord(GAME_ID);
+      }
+    }
+    cachedMyBest = Math.max(platformBest, getLocalBest());
+    cachedGlobalBest = Math.max(Number(globalRec?.score) || 0, cachedMyBest);
+    cachedGlobalUser = globalRec?.username ? `${globalRec.username}` : (cachedMyBest > 0 ? (currentPlayer || 'ЛОКАЛ') : '');
+
+    const myEl = document.getElementById('hudMyBest');
+    const glEl = document.getElementById('hudGlobalBest');
+    const glUserEl = document.getElementById('hudGlobalUser');
+    if (myEl) myEl.textContent = formatInt(cachedMyBest);
+    if (glEl) glEl.textContent = formatInt(cachedGlobalBest);
+    if (glUserEl) glUserEl.textContent = cachedGlobalUser ? `(${cachedGlobalUser})` : '';
+  }
+
+  window.addEventListener('leaderboard-updated', loadStats);
+
+  async function onGameOver(finalScore) {
+    saveLocalHistory(finalScore, `${PIT_WIDTH}×${PIT_HEIGHT}×${PIT_DEPTH}`, SET, GAME_SPEED);
+    loadStats();
+    if (currentPlayer && finalScore > 0 && typeof Leaderboard !== 'undefined' && Leaderboard && typeof Leaderboard.submit === 'function') {
+      try {
+        await Leaderboard.submit(GAME_ID, currentPlayer, finalScore);
+        loadStats();
+      } catch (err) {
+        console.warn('Не удалось отправить результат в Leaderboard:', err);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 2. ЗВУКОВОЙ СИНТЕЗАТОР WEB AUDIO API (Без внешних аудиофайлов)
+  // =========================================================================
+  const Sound = (() => {
+    let ctx = null;
+    let enabled = true;
+
+    function ensure() {
+      if (!enabled) return null;
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) ctx = new AC();
+      }
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      return ctx;
+    }
+
+    function tone(freq, dur, type = 'sine', vol = 0.12, slideTo = null, delay = 0) {
+      const ac = ensure();
+      if (!ac) return;
+      const now = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    function noiseBurst(dur = 0.16, vol = 0.12, highpass = 500) {
+      const ac = ensure();
+      if (!ac) return;
+      const bufferSize = Math.floor(ac.sampleRate * dur);
+      const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buffer;
+      const filter = ac.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = highpass;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(vol, ac.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ac.destination);
+      src.start();
+    }
+
+    return {
+      isEnabled: () => enabled,
+      setEnabled(v) {
+        enabled = !!v;
+      },
+      unlock: ensure,
+      move() {
+        tone(310, 0.055, 'triangle', 0.075, 420);
+      },
+      rotate(axis = 0) {
+        const base = axis === 0 ? 440 : axis === 1 ? 520 : 600;
+        tone(base, 0.08, 'sine', 0.095, base * 1.32);
+      },
+      blocked() {
+        tone(140, 0.09, 'sawtooth', 0.07, 95);
+      },
+      laserDrop() {
+        // Эффект лазерного выстрела при сбросе фигуры
+        tone(880, 0.16, 'sawtooth', 0.11, 110);
+        tone(220, 0.18, 'triangle', 0.14, 58, 0.03);
+        noiseBurst(0.11, 0.08, 1200);
+      },
+      touchdown() {
+        tone(195, 0.09, 'triangle', 0.11, 130);
+        tone(390, 0.07, 'sine', 0.06, 290, 0.02);
+      },
+      clearLayer(count = 1) {
+        // Звук разрушения слоёв + восходящий неоновый аккорд
+        noiseBurst(0.24, 0.14, 900);
+        const notes = count >= 3 ? [523, 659, 784, 1046, 1318] : count === 2 ? [440, 554, 659, 880] : [392, 523, 659, 784];
+        notes.forEach((f, idx) => tone(f, 0.2, 'triangle', 0.12, f * 1.04, idx * 0.055));
+      },
+      milestone() {
+        // Рубеж каждые 100 очков
+        [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+          tone(f, 0.22, 'sine', 0.12, f * 1.02, i * 0.065);
+        });
+      },
+      newRecord() {
+        // Побитие рекорда
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+          tone(f, 0.28, 'triangle', 0.14, f * 1.03, i * 0.075);
+        });
+      },
+      start() {
+        [330, 440, 554.37, 659.25].forEach((f, i) => tone(f, 0.15, 'triangle', 0.1, null, i * 0.05));
+      },
+      gameOver() {
+        [392, 349.23, 311.13, 261.63, 196].forEach((f, i) => tone(f, 0.26, 'sawtooth', 0.09, f * 0.92, i * 0.09));
+      }
+    };
+  })();
+
+  // =========================================================================
+  // 3. ШАБЛОНЫ ВСЕХ 3D-ФИГУР BLOCKOUT (Flat, Basic, Extended — из исходников)
+  // =========================================================================
+  const TEMPLATES = {
+    flat: [
+      [['x']],
+      [['xx']],
+      [['xxx']],
+      [['xx', 'x ']],
+      [['xx', 'xx']],
+      [['xxx', ' x ']],
+      [['xx ', ' xx']],
+      [['xxx', 'x  ']]
+    ],
+    basic: [
+      [['xx', 'x ']],
+      [['xxx', ' x ']],
+      [['xx ', ' xx']],
+      [['xxx', 'x  ']],
+      [['xx', 'x '], [' x', '  ']],
+      [['xx', 'x '], ['  ', 'x ']],
+      [['xx', 'x '], ['x ', '  ']]
+    ],
+    extended: [
+      [['x']],
+      [['xx']],
+      [['xxx']],
+      [['xxxx']],
+      [['xxxxx']],
+      [['xx', 'x ']],
+      [['xx', 'xx']],
+      [['xxx', ' x ']],
+      [['xx ', ' xx']],
+      [['xxx', 'x  ']],
+      [['xxx', 'x  ', 'x  ']],
+      [['xxx', ' x ', ' x ']],
+      [[' x ', 'xx ', ' xx']],
+      [['xx ', ' x ', ' xx']],
+      [['x  ', 'xx ', ' xx']],
+      [['x   ', 'xxxx']],
+      [[' x  ', 'xxxx']],
+      [['x x', 'xxx']],
+      [['xx ', 'xxx']],
+      [['  xx', 'xxx ']],
+      [[' x ', 'xxx', ' x ']],
+      [['xxx', 'x  '], ['   ', 'x  ']],
+      [['xxx', '  x'], ['   ', '  x']],
+      [['xxx', ' x '], ['   ', ' x ']],
+      [['xxx', 'x  '], [' x ', '   ']],
+      [['xxx', '  x'], [' x ', '   ']],
+      [['xx ', ' xx'], ['x  ', '   ']],
+      [[' xx', 'xx '], ['  x', '   ']],
+      [[' x ', 'xx '], [' xx', '   ']],
+      [[' x ', ' xx'], ['xx ', '   ']],
+      [['xxx', '  x'], ['x  ', '   ']],
+      [['xxx', 'x  '], ['  x', '   ']],
+      [['xx', 'x '], [' x', '  ']],
+      [['xx', 'x '], ['  ', 'x ']],
+      [['xx', 'x '], ['x ', '  ']],
+      [['xxx', ' x '], [' x ', '   ']],
+      [['xx', 'xx'], ['x ', '  ']],
+      [['xxx', 'x  '], ['x  ', '   ']],
+      [[' xx', ' x '], ['xx ', '   ']],
+      [['xx ', ' x '], [' xx', '   ']],
+      [['xx', ' x'], ['  ', 'xx']]
+    ]
+  };
+
+  // Неоновая киберпанк-палитра глубины слоёв (от дна шахты к опасной вершине)
+  const NEON_DEPTH_PALETTE = [
+    [222, 100, 58], // Глубокий электро-синий (дно)
+    [190, 100, 52], // Неоновый циан (#00f0ff)
+    [166, 100, 48], // Кибер-бирюзовый
+    [145, 100, 50], // Изумрудный (#00ff88)
+    [88,  96,  54], // Лаймовый импульс
+    [52,  100, 60], // Рекордный жёлтый (#ffe94d)
+    [32,  100, 56], // Янтарный неон
+    [272, 100, 65], // Фиолетовый (#a855ff)
+    [308, 100, 56], // Маджента (#ff00d4)
+    [328, 100, 58], // Плазменно-розовый (#ff2bd6)
+    [348, 100, 58], // Опасный алый (#ff3355)
+    [0,   100, 62]  // Критический красный (верх)
+  ];
+
+  const SPEED_MAP = {
+    0: 5500,
+    1: 2000,
+    2: 1050,
+    3: 540,
+    4: 240
+  };
+
+  const ANIM_DURATIONS = {
+    slow: 320,
+    medium: 95,
+    fast: 18
+  };
+
+  // Клавиши по умолчанию (физические коды e.code — работают в RU и EN раскладке!)
+  const KEYMAP_DEFAULT = {
+    'X-': 'ArrowLeft',
+    'X+': 'ArrowRight',
+    'Y-': 'ArrowUp',
+    'Y+': 'ArrowDown',
+    'Z+': 'KeyZ',
+    'A+': 'KeyQ',
+    'A-': 'KeyA',
+    'B-': 'KeyW',
+    'B+': 'KeyS',
+    'C-': 'KeyE',
+    'C+': 'KeyD',
+    'DROP': 'Space'
+  };
+
+  const ACTION_LABELS = [
+    { id: 'X-', label: 'Сдвиг влево' },
+    { id: 'X+', label: 'Сдвиг вправо' },
+    { id: 'Y-', label: 'Сдвиг вверх' },
+    { id: 'Y+', label: 'Сдвиг вниз' },
+    { id: 'A+', label: 'Вращение X+ (на себя)' },
+    { id: 'A-', label: 'Вращение X- (от себя)' },
+    { id: 'B-', label: 'Вращение Y- (влево)' },
+    { id: 'B+', label: 'Вращение Y+ (вправо)' },
+    { id: 'C-', label: 'Вращение Z- (против час.)' },
+    { id: 'C+', label: 'Вращение Z+ (по часовой)' },
+    { id: 'Z+', label: 'Шаг вниз (+1 ярус)' },
+    { id: 'DROP', label: 'Лазерный сброс' }
+  ];
+
+  // =========================================================================
+  // 4. СОСТОЯНИЕ ИГРЫ И ПЕРЕМЕННЫЕ ДВИЖКА
+  // =========================================================================
+  let SET = 'flat';
+  let PIT_WIDTH = 5;
+  let PIT_HEIGHT = 5;
+  let PIT_DEPTH = 10;
+  let SPEED = 0;
+  let GAME_SPEED = 0;
+  let ROT_SPEED_MODE = 'medium';
+  let ANIM_DURATION = ANIM_DURATIONS.medium;
+  let SHOW_GHOST = true;
+
+  let KEYMAP = { ...KEYMAP_DEFAULT };
+  let listeningActionId = null;
+
+  const PIECES = {};
+  let ALLOWED = [];
+  let LAYERS = [];
+  let COUNTS = [];
+  let DEPTH_COLORS = [];
+
+  const STATE = {
+    mode: 'menu', // 'menu' | 'playing' | 'paused' | 'gameover'
+    score: 0,
+    piecesPlaced: 0,
+    layersCleared: 0,
+    recordBeatenThisRun: false,
+    startBestScore: 0,
+    pieceIndex: 0,
+    nextPieceIndex: 0,
+    piece: null,
+    nextPiece: null,
+    current_x: 0,
+    current_y: 0,
+    current_z: 0,
+    current_matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    new_x: 0,
+    new_y: 0,
+    new_z: 0,
+    new_matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    new_angles: [0, 0, 0],
+    start_x: 0,
+    start_y: 0,
+    start_z: 0,
+    start_matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    progress: 1,
+    touchdown_flag: 0,
+    blockedFlash: 0,
+    shakeTime: 0,
+    shakeMag: 0,
+    lastFallAt: 0
+  };
+
+  // Спецэффекты внутри шахты и за её пределами
+  const dropBeams = [];      // Лазерные лучи при быстром сбросе
+  const pitParticles = [];   // 3D-осколки при разрушении слоёв и ударах
+  const layerFlashes = [];   // Световые вспышки очищенных ярусов
+  const floatingTexts = [];  // Всплывающие очки и комбо
+  const bgShockwaves = [];   // Энергетические кольца за пределами поля
+  const bgPolycubes = [];    // Парящие 3D-голограммы вокруг арены
+  const pauseStars = [];     // 3D-туннель частиц для паузы
+
+  // Канвасы
+  const bgCanvas = document.getElementById('bgCanvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  const pitCanvas = document.getElementById('pitCanvas');
+  const pitCtx = pitCanvas.getContext('2d');
+  const colCanvas = document.getElementById('columnCanvas');
+  const colCtx = colCanvas.getContext('2d');
+  const nextCanvas = document.getElementById('nextCanvas');
+  const nextCtx = nextCanvas.getContext('2d');
+
+  let pitCssSize = 360;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  // =========================================================================
+  // 5. ГЕОМЕТРИЯ 3D-ПРОЕКЦИИ И МАТРИЦЫ ВРАЩЕНИЯ
+  // =========================================================================
+  const ROT_X = [1, 0, 0, 0, 0, -1, 0, 1, 0];
+  const ROT_Y = [0, 0, 1, 0, 1, 0, -1, 0, 0];
+  const ROT_Z = [0, -1, 0, 1, 0, 0, 0, 0, 1];
+
+  function invertRot(m) {
+    return [m[0], -m[1], -m[2], -m[3], m[4], -m[5], -m[6], -m[7], m[8]];
+  }
+
+  function matmult(a, b) {
+    return [
+      a[0] * b[0] + a[1] * b[3] + a[2] * b[6],
+      a[0] * b[1] + a[1] * b[4] + a[2] * b[7],
+      a[0] * b[2] + a[1] * b[5] + a[2] * b[8],
+      a[3] * b[0] + a[4] * b[3] + a[5] * b[6],
+      a[3] * b[1] + a[4] * b[4] + a[5] * b[7],
+      a[3] * b[2] + a[4] * b[5] + a[5] * b[8],
+      a[6] * b[0] + a[7] * b[3] + a[8] * b[6],
+      a[6] * b[1] + a[7] * b[4] + a[8] * b[7],
+      a[6] * b[2] + a[7] * b[5] + a[8] * b[8]
+    ];
+  }
+
+  function applyMat(p, m) {
+    return [
+      m[0] * p[0] + m[1] * p[1] + m[2] * p[2],
+      m[3] * p[0] + m[4] * p[1] + m[5] * p[2],
+      m[6] * p[0] + m[7] * p[1] + m[8] * p[2]
+    ];
+  }
+
+  function rotMatrixX(a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [1, 0, 0, 0, c, -s, 0, s, c];
+  }
+  function rotMatrixY(a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [c, 0, s, 0, 1, 0, -s, 0, c];
+  }
+  function rotMatrixZ(a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [c, -s, 0, s, c, 0, 0, 0, 1];
+  }
+  function combinedRotMatrix(angles) {
+    const mx = rotMatrixX(angles[0]);
+    const my = matmult(rotMatrixY(angles[1]), mx);
+    return matmult(rotMatrixZ(angles[2]), my);
+  }
+
+  // Масштабируемая формула перспективы колодца из оригинального CubeOut
+  function pitOffset(z, cSize) {
+    return cSize * ((z * (25 - z)) / 500);
+  }
+
+  function projectPitPoint(cSize, x, y, z) {
+    const off = pitOffset(z, cSize);
+    const cellW = (cSize - 2 * off) / PIT_WIDTH;
+    const cellH = (cSize - 2 * off) / PIT_HEIGHT;
+    return {
+      x: off + x * cellW,
+      y: off + y * cellH
+    };
+  }
+
+  function generatePieceGeometry(shape) {
+    const map = {};
+    const voxels = [];
+
+    function addEdge(a, b) {
+      const h1 = `${a[0]}#${a[1]}#${a[2]}#${b[0]}#${b[1]}#${b[2]}`;
+      const h2 = `${b[0]}#${b[1]}#${b[2]}#${a[0]}#${a[1]}#${a[2]}`;
+      if (map[h1] === undefined && map[h2] === undefined) {
+        map[h1] = [[a[0], a[1], a[2]], [b[0], b[1], b[2]]];
+      } else {
+        delete map[h1];
+        delete map[h2];
+      }
+    }
+
+    for (let z = 0; z < shape.length; z++) {
+      const layer = shape[z];
+      for (let y = 0; y < layer.length; y++) {
+        const row = layer[y];
+        for (let x = 0; x < row.length; x++) {
+          if (row[x] !== ' ') {
+            addEdge([x, y, z], [x + 1, y, z]);
+            addEdge([x + 1, y, z], [x + 1, y + 1, z]);
+            addEdge([x + 1, y + 1, z], [x, y + 1, z]);
+            addEdge([x, y + 1, z], [x, y, z]);
+
+            addEdge([x, y, z + 1], [x + 1, y, z + 1]);
+            addEdge([x + 1, y, z + 1], [x + 1, y + 1, z + 1]);
+            addEdge([x + 1, y + 1, z + 1], [x, y + 1, z + 1]);
+            addEdge([x, y + 1, z + 1], [x, y, z + 1]);
+
+            addEdge([x, y, z], [x, y, z + 1]);
+            addEdge([x + 1, y, z], [x + 1, y, z + 1]);
+            addEdge([x + 1, y + 1, z], [x + 1, y + 1, z + 1]);
+            addEdge([x, y + 1, z], [x, y + 1, z + 1]);
+
+            voxels.push([x + 0.5, y + 0.5, z + 0.5]);
+          }
+        }
+      }
+    }
+
+    const lines = Object.values(map);
+    let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity, minz = Infinity, maxz = -Infinity;
+    for (let i = 0; i < lines.length; i++) {
+      for (let end = 0; end < 2; end++) {
+        const pt = lines[i][end];
+        if (pt[0] < minx) minx = pt[0];
+        if (pt[0] > maxx) maxx = pt[0];
+        if (pt[1] < miny) miny = pt[1];
+        if (pt[1] > maxy) maxy = pt[1];
+        if (pt[2] < minz) minz = pt[2];
+        if (pt[2] > maxz) maxz = pt[2];
+      }
+    }
+    const bb = lines.length ? { x: [minx, maxx], y: [miny, maxy], z: [minz, maxz] } : { x: [0, 0], y: [0, 0], z: [0, 0] };
+    return {
+      lines,
+      voxels,
+      cx: Math.floor(bb.x[0] + (bb.x[1] - bb.x[0]) / 2),
+      cy: Math.floor(bb.y[0] + (bb.y[1] - bb.y[0]) / 2),
+      cz: Math.floor(bb.z[0] + (bb.z[1] - bb.z[0]) / 2),
+      rawCx: (bb.x[0] + bb.x[1]) / 2,
+      rawCy: (bb.y[0] + bb.y[1]) / 2,
+      rawCz: (bb.z[0] + bb.z[1]) / 2,
+      bb
+    };
+  }
+
+  function precomputePieces() {
+    for (const setKey of Object.keys(TEMPLATES)) {
+      PIECES[setKey] = TEMPLATES[setKey].map(generatePieceGeometry);
+    }
+  }
+
+  function initDepthColors(depth) {
+    DEPTH_COLORS = [];
+    for (let i = 0; i < depth; i++) {
+      const idx = Math.min(NEON_DEPTH_PALETTE.length - 1, Math.floor((i / Math.max(1, depth - 1)) * (NEON_DEPTH_PALETTE.length - 1)));
+      DEPTH_COLORS.push(NEON_DEPTH_PALETTE[idx]);
+    }
+  }
+
+  function resetAllowedPieces() {
+    ALLOWED = [];
+    const list = PIECES[SET] || PIECES.flat;
+    for (let i = 0; i < list.length; i++) {
+      const bb = list[i].bb;
+      if (bb.x[0] >= 0 && bb.x[1] <= PIT_WIDTH && bb.y[0] >= 0 && bb.y[1] <= PIT_HEIGHT && bb.z[0] >= 0 && bb.z[1] <= PIT_DEPTH) {
+        ALLOWED.push(i);
+      }
+    }
+    if (!ALLOWED.length) ALLOWED.push(0);
+  }
+
+  function createEmptyLayer(w, h) {
+    const layer = [];
+    for (let y = 0; y < h; y++) {
+      layer.push(new Array(w).fill(0));
+    }
+    return layer;
+  }
+
+  function resetPit(demoPattern = false) {
+    LAYERS = [];
+    COUNTS = [];
+    for (let z = 0; z < PIT_DEPTH; z++) {
+      const layer = createEmptyLayer(PIT_WIDTH, PIT_HEIGHT);
+      let cnt = 0;
+      if (demoPattern) {
+        for (let y = 0; y < PIT_HEIGHT; y++) {
+          for (let x = 0; x < PIT_WIDTH; x++) {
+            const val = (PIT_WIDTH - x) + (PIT_HEIGHT - y) > z ? 0 : (PIT_DEPTH - z);
+            layer[y][x] = val;
+            if (val) cnt++;
+          }
+        }
+      }
+      LAYERS.push(layer);
+      COUNTS.push(cnt);
+    }
+  }
+
+  function projectVoxels(piece, x, y, z, rotMat) {
+    const res = [];
+    const { cx, cy, cz } = piece;
+    for (let i = 0; i < piece.voxels.length; i++) {
+      const v = piece.voxels[i];
+      const r = applyMat([v[0] - cx, v[1] - cy, v[2] - cz], rotMat);
+      res.push([
+        Math.floor(r[0] + x + cx),
+        Math.floor(r[1] + y + cy),
+        Math.floor(r[2] + z + cz)
+      ]);
+    }
+    return res;
+  }
+
+  function isOverlapLayers(voxels) {
+    for (let i = 0; i < voxels.length; i++) {
+      const [vx, vy, vz] = voxels[i];
+      if (vx < 0 || vy < 0 || vz < 0 || vx >= PIT_WIDTH || vy >= PIT_HEIGHT || vz >= PIT_DEPTH) {
+        return true;
+      }
+      if (LAYERS[vz][vy][vx]) return true;
+    }
+    return false;
+  }
+
+  function wallKickDiff(voxels) {
+    let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity, minz = Infinity, maxz = -Infinity;
+    for (let i = 0; i < voxels.length; i++) {
+      const [x, y, z] = voxels[i];
+      if (x < minx) minx = x;
+      if (x > maxx) maxx = x;
+      if (y < miny) miny = y;
+      if (y > maxy) maxy = y;
+      if (z < minz) minz = z;
+      if (z > maxz) maxz = z;
+    }
+    let dx = 0, dy = 0, dz = 0;
+    if (minx < 0) dx = -minx;
+    else if (maxx > PIT_WIDTH - 1) dx = PIT_WIDTH - 1 - maxx;
+
+    if (miny < 0) dy = -miny;
+    else if (maxy > PIT_HEIGHT - 1) dy = PIT_HEIGHT - 1 - maxy;
+
+    if (minz < 0) dz = -minz;
+    else if (maxz > PIT_DEPTH - 1) dz = PIT_DEPTH - 1 - maxz;
+
+    return [dx, dy, dz];
+  }
+
+  function computeGhostZ() {
+    if (!STATE.piece) return STATE.new_z;
+    let gz = STATE.new_z;
+    while (gz + 1 < PIT_DEPTH) {
+      const nv = projectVoxels(STATE.piece, STATE.new_x, STATE.new_y, gz + 1, STATE.new_matrix);
+      if (!isOverlapLayers(nv)) gz++;
+      else break;
+    }
+    return gz;
+  }
+
+  // =========================================================================
+  // 6. ИГРОВАЯ ЛОГИКА, СПЕЦЭФФЕКТЫ РУБЕЖЕЙ 100 ОЧКОВ И РАЗРУШЕНИЯ СЛОЁВ
+  // =========================================================================
+  function pickRandomPieceIndex() {
+    if (!ALLOWED.length) resetAllowedPieces();
+    return ALLOWED[Math.floor(Math.random() * ALLOWED.length)];
+  }
+
+  function spawnPiece(isFirst = false) {
+    if (isFirst) {
+      STATE.pieceIndex = pickRandomPieceIndex();
+      STATE.nextPieceIndex = pickRandomPieceIndex();
+    } else {
+      STATE.pieceIndex = STATE.nextPieceIndex;
+      STATE.nextPieceIndex = pickRandomPieceIndex();
+    }
+    const setArr = PIECES[SET] || PIECES.flat;
+    STATE.piece = setArr[STATE.pieceIndex];
+    STATE.nextPiece = setArr[STATE.nextPieceIndex];
+
+    // Центрируем появление фигуры в верхней части шахты
+    const bb = STATE.piece.bb;
+    const spawnX = Math.max(0, Math.floor((PIT_WIDTH - (bb.x[1] - bb.x[0])) / 2));
+    const spawnY = Math.max(0, Math.floor((PIT_HEIGHT - (bb.y[1] - bb.y[0])) / 2));
+
+    STATE.current_x = STATE.new_x = STATE.start_x = spawnX;
+    STATE.current_y = STATE.new_y = STATE.start_y = spawnY;
+    STATE.current_z = STATE.new_z = STATE.start_z = 0;
+
+    const ident = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    STATE.current_matrix = [...ident];
+    STATE.new_matrix = [...ident];
+    STATE.start_matrix = [...ident];
+    STATE.new_angles = [0, 0, 0];
+    STATE.progress = 1;
+    STATE.touchdown_flag = 0;
+    STATE.lastFallAt = performance.now();
+
+    // Проверка на заполнение шахты при спавне
+    const initVoxels = projectVoxels(STATE.piece, spawnX, spawnY, 0, ident);
+    if (isOverlapLayers(initVoxels)) {
+      triggerGameOver();
+    }
+  }
+
+  function beginPieceAnim(keepAngles) {
+    STATE.start_x = STATE.current_x;
+    STATE.start_y = STATE.current_y;
+    STATE.start_z = STATE.current_z;
+    if (!keepAngles) {
+      STATE.current_matrix = STATE.new_matrix;
+      STATE.new_angles = [0, 0, 0];
+    }
+    STATE.start_matrix = STATE.current_matrix;
+    STATE.progress = 0;
+  }
+
+  function performAction(actionId) {
+    if (STATE.mode !== 'playing' || !STATE.piece) return false;
+    if (STATE.touchdown_flag) return false;
+
+    highlightControlButton(actionId);
+
+    let dx = 0, dy = 0, dz = 0;
+    let translateFlag = false;
+    let rotateFlag = false;
+    let dropFlag = false;
+    let rot = null;
+    let da = [0, 0, 0];
+    let axisIdx = 0;
+    const HALF_PI = Math.PI / 2;
+
+    switch (actionId) {
+      case 'X+': translateFlag = true; dx = 1; break;
+      case 'X-': translateFlag = true; dx = -1; break;
+      case 'Y+': translateFlag = true; dy = 1; break;
+      case 'Y-': translateFlag = true; dy = -1; break;
+      case 'Z+': translateFlag = true; dz = 1; break;
+      case 'A+': rotateFlag = true; da[0] = HALF_PI; rot = ROT_X; axisIdx = 0; break;
+      case 'A-': rotateFlag = true; da[0] = -HALF_PI; rot = invertRot(ROT_X); axisIdx = 0; break;
+      case 'B+': rotateFlag = true; da[1] = HALF_PI; rot = ROT_Y; axisIdx = 1; break;
+      case 'B-': rotateFlag = true; da[1] = -HALF_PI; rot = invertRot(ROT_Y); axisIdx = 1; break;
+      case 'C+': rotateFlag = true; da[2] = HALF_PI; rot = ROT_Z; axisIdx = 2; break;
+      case 'C-': rotateFlag = true; da[2] = -HALF_PI; rot = invertRot(ROT_Z); axisIdx = 2; break;
+      case 'DROP': dropFlag = true; break;
+      default: return false;
+    }
+
+    if (translateFlag) {
+      const nv = projectVoxels(STATE.piece, STATE.new_x + dx, STATE.new_y + dy, STATE.new_z + dz, STATE.new_matrix);
+      if (!isOverlapLayers(nv)) {
+        STATE.new_x += dx;
+        STATE.new_y += dy;
+        STATE.new_z += dz;
+        if (dz > 0) STATE.lastFallAt = performance.now();
+        beginPieceAnim(false);
+        Sound.move();
+        return true;
+      } else {
+        if (dz > 0) {
+          // Шаг вниз упёрся в опору — фиксируем фигуру
+          finalizeTouchdown(0);
+          return true;
+        }
+        STATE.blockedFlash = 1;
+        Sound.blocked();
+        return false;
+      }
+    }
+
+    if (rotateFlag) {
+      const candMat = matmult(rot, STATE.new_matrix);
+      const rawVoxels = projectVoxels(STATE.piece, STATE.new_x, STATE.new_y, STATE.new_z, candMat);
+      const [kx, ky, kz] = wallKickDiff(rawVoxels);
+
+      // Проверяем основной wall-kick и соседние смещения (чтобы фигура не застревала и не входила в блоки)
+      const kicks = [
+        [kx, ky, kz],
+        [kx, ky, kz - 1],
+        [kx + 1, ky, kz],
+        [kx - 1, ky, kz],
+        [kx, ky + 1, kz],
+        [kx, ky - 1, kz]
+      ];
+
+      for (let i = 0; i < kicks.length; i++) {
+        const [ox, oy, oz] = kicks[i];
+        const testVoxels = projectVoxels(STATE.piece, STATE.new_x + ox, STATE.new_y + oy, STATE.new_z + oz, candMat);
+        if (!isOverlapLayers(testVoxels)) {
+          STATE.new_matrix = candMat;
+          STATE.new_x += ox;
+          STATE.new_y += oy;
+          STATE.new_z += oz;
+          STATE.new_angles = da;
+          beginPieceAnim(true);
+          Sound.rotate(axisIdx);
+          return true;
+        }
+      }
+
+      STATE.blockedFlash = 1;
+      Sound.blocked();
+      return false;
+    }
+
+    if (dropFlag) {
+      const startZ = STATE.new_z;
+      const startVoxels = projectVoxels(STATE.piece, STATE.new_x, STATE.new_y, startZ, STATE.new_matrix);
+      let droppedDist = 0;
+      for (let i = 0; i < PIT_DEPTH; i++) {
+        const nv = projectVoxels(STATE.piece, STATE.new_x, STATE.new_y, STATE.new_z + 1, STATE.new_matrix);
+        if (!isOverlapLayers(nv)) {
+          STATE.new_z += 1;
+          droppedDist++;
+        } else {
+          break;
+        }
+      }
+
+      // Спецэффект лазерного выстрела/сброса от начальной высоты до точки удара
+      const endVoxels = projectVoxels(STATE.piece, STATE.new_x, STATE.new_y, STATE.new_z, STATE.new_matrix);
+      for (let i = 0; i < startVoxels.length; i++) {
+        dropBeams.push({
+          x: startVoxels[i][0] + 0.5,
+          y: startVoxels[i][1] + 0.5,
+          z1: startVoxels[i][2],
+          z2: endVoxels[i][2] + 0.95,
+          life: 1.0,
+          hue: i % 2 === 0 ? 186 : 312
+        });
+      }
+      spawnImpactSparks(endVoxels, 186, 12);
+      spawnBgShockwave('#00f0ff', 0.8);
+      STATE.shakeTime = 0.16;
+      STATE.shakeMag = Math.min(7, 2.5 + droppedDist * 0.45);
+      Sound.laserDrop();
+
+      beginPieceAnim(false);
+      STATE.progress = 0.45; // Быстрый стремительный довод
+      STATE.touchdown_flag = 1 + droppedDist;
+      return true;
+    }
+
+    return false;
+  }
+
+  function addBanner(text, cls = '') {
+    const stack = document.getElementById('bannerStack');
+    if (!stack) return;
+    const el = document.createElement('div');
+    el.className = `fx-banner ${cls}`.trim();
+    el.textContent = text;
+    stack.appendChild(el);
+    while (stack.children.length > 3) {
+      stack.removeChild(stack.firstChild);
+    }
+    setTimeout(() => el.remove(), 1900);
+  }
+
+  function spawnImpactSparks(voxels, hue, countPerVoxel = 6) {
+    for (let i = 0; i < voxels.length; i++) {
+      const [vx, vy, vz] = voxels[i];
+      for (let k = 0; k < countPerVoxel; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 0.8 + Math.random() * 2.8;
+        pitParticles.push({
+          x: vx + 0.5,
+          y: vy + 0.5,
+          z: vz + 0.5,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          vz: -1.8 - Math.random() * 3.5,
+          hue: hue + (Math.random() * 34 - 17),
+          size: 2.2 + Math.random() * 3.2,
+          life: 1.0,
+          decay: 1.3 + Math.random() * 0.9
+        });
+      }
+    }
+  }
+
+  function spawnBgShockwave(color = '#00f0ff', strength = 1) {
+    bgShockwaves.push({
+      r: 40,
+      maxR: Math.max(window.innerWidth, window.innerHeight) * 0.78,
+      color,
+      alpha: 0.72 * strength,
+      width: 3.5 * strength
+    });
+  }
+
+  function awardPoints(addedPoints, popupX, popupY, popupZ, extraLabel = '') {
+    if (addedPoints <= 0) return;
+    const oldScore = STATE.score;
+    const newScore = oldScore + addedPoints;
+    STATE.score = newScore;
+
+    // Всплывающий неоновый текст в 3D-координатах шахты
+    const pt = projectPitPoint(pitCssSize, popupX, popupY, popupZ);
+    floatingTexts.push({
+      x: pt.x,
+      y: pt.y,
+      text: extraLabel ? `+${addedPoints} ${extraLabel}` : `+${addedPoints}`,
+      color: extraLabel ? '#00ff88' : '#00f0ff',
+      life: 1.0,
+      scale: extraLabel ? 1.25 : 1.0
+    });
+
+    // Проверка взятия рубежей каждые 100 очков (требование 3.10)
+    const oldHundred = Math.floor(oldScore / 100);
+    const newHundred = Math.floor(newScore / 100);
+    if (newHundred > oldHundred) {
+      const milestoneScore = newHundred * 100;
+      addBanner(`⚡ РУБЕЖ ${milestoneScore} ОЧКОВ ВЗЯТ! ⚡`, 'milestone');
+      spawnBgShockwave('#ffe94d', 1.35);
+      Sound.milestone();
+      const frame = document.getElementById('pitFrame');
+      if (frame) {
+        frame.classList.add('milestone-flash');
+        setTimeout(() => frame.classList.remove('milestone-flash'), 650);
+      }
+      // Салют частиц по краям шахты в честь рубежа
+      for (let s = 0; s < 36; s++) {
+        const sideX = Math.random() * PIT_WIDTH;
+        const sideY = Math.random() * PIT_HEIGHT;
+        pitParticles.push({
+          x: sideX,
+          y: sideY,
+          z: Math.random() * 2.5,
+          vx: (Math.random() - 0.5) * 4,
+          vy: (Math.random() - 0.5) * 4,
+          vz: -2 - Math.random() * 3,
+          hue: s % 2 === 0 ? 52 : 188,
+          size: 3 + Math.random() * 3.5,
+          life: 1.0,
+          decay: 0.95
+        });
+      }
+    }
+
+    // Проверка побития рекорда во время игры (требование 3.10)
+    if (!STATE.recordBeatenThisRun && newScore > STATE.startBestScore && STATE.startBestScore > 0) {
+      STATE.recordBeatenThisRun = true;
+      addBanner(`🏆 НОВЫЙ РЕКОРД: ${formatInt(newScore)}! 🏆`, 'record');
+      spawnBgShockwave('#ff00d4', 1.5);
+      Sound.newRecord();
+    }
+
+    if (newScore > cachedMyBest) {
+      cachedMyBest = newScore;
+      if (cachedMyBest > cachedGlobalBest) cachedGlobalBest = cachedMyBest;
+    }
+
+    updateHudNumbers(true);
+  }
+
+  function finalizeTouchdown(dropBonusSteps = 0) {
+    if (!STATE.piece) return;
+    STATE.touchdown_flag = 0;
+
+    const nvoxels = projectVoxels(STATE.piece, STATE.new_x, STATE.new_y, STATE.new_z, STATE.new_matrix);
+
+    // Если фигура зафиксировалась на самом верху (z == 0) и уперлась
+    let minZ = PIT_DEPTH;
+    let avgX = 0, avgY = 0, avgZ = 0;
+    let placedCount = 0;
+
+    for (let i = 0; i < nvoxels.length; i++) {
+      const [vx, vy, vz] = nvoxels[i];
+      if (vz < minZ) minZ = vz;
+      avgX += vx + 0.5;
+      avgY += vy + 0.5;
+      avgZ += vz;
+      if (vz >= 0 && vz < PIT_DEPTH && vy >= 0 && vy < PIT_HEIGHT && vx >= 0 && vx < PIT_WIDTH) {
+        if (LAYERS[vz][vy][vx] === 0) {
+          COUNTS[vz] += 1;
+          placedCount += 1;
+        }
+        LAYERS[vz][vy][vx] = PIT_DEPTH - vz;
+      }
+    }
+    avgX /= Math.max(1, nvoxels.length);
+    avgY /= Math.max(1, nvoxels.length);
+    avgZ /= Math.max(1, nvoxels.length);
+
+    STATE.piecesPlaced += 1;
+
+    // Множитель за набор фигур и текущий уровень скорости
+    const setMult = SET === 'extended' ? 2.0 : SET === 'basic' ? 1.5 : 1.0;
+    const piecePoints = Math.max(1, Math.round((placedCount * (1 + GAME_SPEED * 0.5) + dropBonusSteps * 0.6) * setMult));
+
+    // Проверяем заполненные горизонтальные ярусы
+    const fullSize = PIT_WIDTH * PIT_HEIGHT;
+    const clearedZs = [];
+    for (let z = 0; z < COUNTS.length; z++) {
+      if (COUNTS[z] >= fullSize) {
+        clearedZs.push(z);
+      }
+    }
+
+    if (clearedZs.length > 0) {
+      // Эффекты разрушения каждого заполненного яруса
+      for (let idx = 0; idx < clearedZs.length; idx++) {
+        const cz = clearedZs[idx];
+        const col = DEPTH_COLORS[PIT_DEPTH - 1 - cz] || [186, 100, 55];
+        layerFlashes.push({ z: cz, life: 1.0, hue: col[0] });
+        const layerVoxels = [];
+        for (let y = 0; y < PIT_HEIGHT; y++) {
+          for (let x = 0; x < PIT_WIDTH; x++) {
+            layerVoxels.push([x, y, cz]);
+          }
+        }
+        spawnImpactSparks(layerVoxels, col[0], 4);
+      }
+
+      // Удаляем заполненные слои и сдвигаем верхние вниз (как в оригинальном BlockOut)
+      for (let idx = 0; idx < clearedZs.length; idx++) {
+        const cz = clearedZs[idx];
+        LAYERS.splice(cz, 1);
+        LAYERS.unshift(createEmptyLayer(PIT_WIDTH, PIT_HEIGHT));
+        COUNTS.splice(cz, 1);
+        COUNTS.unshift(0);
+      }
+
+      STATE.layersCleared += clearedZs.length;
+      const comboMult = clearedZs.length === 1 ? 1 : clearedZs.length === 2 ? 2.5 : clearedZs.length === 3 ? 4.5 : 7;
+      let layerPoints = Math.round(fullSize * (GAME_SPEED + 1) * comboMult * setMult);
+
+      // Бонус за идеально пустую шахту!
+      const totalLeft = COUNTS.reduce((acc, v) => acc + v, 0);
+      let label = clearedZs.length > 1 ? `КОМБО ×${clearedZs.length}!` : 'СЛОЙ!';
+      if (totalLeft === 0) {
+        layerPoints += 100;
+        label = 'ЧИСТАЯ ШАХТА!';
+        addBanner('🌟 ЧИСТАЯ ШАХТА! БОНУС +100 🌟', 'combo');
+      } else if (clearedZs.length >= 2) {
+        addBanner(`🔥 ВЗРЫВ ${clearedZs.length} СЛОЁВ ПОДРЯД!`, 'combo');
+      }
+
+      STATE.shakeTime = 0.28;
+      STATE.shakeMag = 5 + clearedZs.length * 2.5;
+      spawnBgShockwave('#00ff88', 1.1 + clearedZs.length * 0.2);
+      Sound.clearLayer(clearedZs.length);
+      awardPoints(piecePoints + layerPoints, avgX, avgY, avgZ, label);
+    } else {
+      if (dropBonusSteps === 0) Sound.touchdown();
+      awardPoints(piecePoints, avgX, avgY, avgZ, '');
+    }
+
+    // Автоматическое ускорение каждые 50 фигур (оригинальная механика BlockOut)
+    if (STATE.piecesPlaced % 50 === 0 && GAME_SPEED < 4) {
+      GAME_SPEED += 1;
+      addBanner(`🚀 УРОВЕНЬ СКОРОСТИ ПОВЫШЕН: ${GAME_SPEED}!`, 'combo');
+      spawnBgShockwave('#a855ff', 1.15);
+    }
+
+    updateHudNumbers(false);
+    renderDepthColumn();
+    updateDangerFrame();
+
+    if (minZ <= 0 && COUNTS[0] > 0) {
+      triggerGameOver();
+    } else {
+      spawnPiece(false);
+    }
+  }
+
+  function updateDangerFrame() {
+    const frame = document.getElementById('pitFrame');
+    if (!frame) return;
+    let highestFilledZ = PIT_DEPTH;
+    for (let z = 0; z < PIT_DEPTH; z++) {
+      if (COUNTS[z] > 0) {
+        highestFilledZ = z;
+        break;
+      }
+    }
+    if (STATE.mode === 'playing' && highestFilledZ <= 2) {
+      frame.classList.add('danger-glow');
+    } else {
+      frame.classList.remove('danger-glow');
+    }
+  }
+
+  // =========================================================================
+  // 7. РЕНДЕРИНГ 3D-ШАХТЫ, СЛОЁВ, ФИГУР И СПЕЦЭФФЕКТОВ
+  // =========================================================================
+  function renderPitGrid(ctx, size) {
+    ctx.fillStyle = '#040613';
+    ctx.fillRect(0, 0, size, size);
+
+    // Лёгкое радиальное свечение на дне колодца
+    const rad = ctx.createRadialGradient(size / 2, size / 2, size * 0.04, size / 2, size / 2, size * 0.65);
+    rad.addColorStop(0, 'rgba(0, 240, 255, 0.09)');
+    rad.addColorStop(0.55, 'rgba(168, 85, 255, 0.04)');
+    rad.addColorStop(1, 'rgba(3, 5, 14, 0)');
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, size, size);
+
+    const bottomOff = pitOffset(PIT_DEPTH, size);
+
+    // Кольца ярусов глубины (Z = 1..PIT_DEPTH)
+    for (let z = 1; z <= PIT_DEPTH; z++) {
+      const off = pitOffset(z, size);
+      const depthRatio = 1 - z / PIT_DEPTH;
+      const alpha = (0.16 + depthRatio * 0.34).toFixed(3);
+      ctx.strokeStyle = `rgba(0, 240, 255, ${alpha})`;
+      ctx.lineWidth = z === PIT_DEPTH ? 1.4 : 0.85;
+      ctx.strokeRect(off, off, size - 2 * off, size - 2 * off);
+      if (z === PIT_DEPTH) {
+        ctx.fillStyle = 'rgba(4, 7, 20, 0.92)';
+        ctx.fillRect(off, off, size - 2 * off, size - 2 * off);
+      }
+    }
+
+    // Сетка на самом дне шахты
+    const bw = (size - 2 * bottomOff) / PIT_WIDTH;
+    const bh = (size - 2 * bottomOff) / PIT_HEIGHT;
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.24)';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    for (let x = 1; x < PIT_WIDTH; x++) {
+      ctx.moveTo(bottomOff + x * bw, bottomOff);
+      ctx.lineTo(bottomOff + x * bw, size - bottomOff);
+    }
+    for (let y = 1; y < PIT_HEIGHT; y++) {
+      ctx.moveTo(bottomOff, bottomOff + y * bh);
+      ctx.lineTo(size - bottomOff, bottomOff + y * bh);
+    }
+    ctx.stroke();
+
+    // Направляющие рёбра перспективы от верхнего края к дну
+    const tw = size / PIT_WIDTH;
+    const th = size / PIT_HEIGHT;
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, 'rgba(0, 240, 255, 0.45)');
+    grad.addColorStop(0.5, 'rgba(168, 85, 255, 0.32)');
+    grad.addColorStop(1, 'rgba(255, 0, 212, 0.42)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 0.95;
+    ctx.beginPath();
+    for (let x = 0; x <= PIT_WIDTH; x++) {
+      ctx.moveTo(x * tw, 0);
+      ctx.lineTo(bottomOff + x * bw, bottomOff);
+      ctx.moveTo(x * tw, size);
+      ctx.lineTo(bottomOff + x * bw, size - bottomOff);
+    }
+    for (let y = 1; y < PIT_HEIGHT; y++) {
+      ctx.moveTo(0, y * th);
+      ctx.lineTo(bottomOff, bottomOff + y * bh);
+      ctx.moveTo(size, y * th);
+      ctx.lineTo(size - bottomOff, bottomOff + y * bh);
+    }
+    ctx.stroke();
+  }
+
+  function renderSettledCube(ctx, size, x, y, z, hsl, faces) {
+    const off1 = pitOffset(z, size);
+    const off2 = pitOffset(z + 1, size);
+
+    const xs1 = (size - 2 * off1) / PIT_WIDTH;
+    const ys1 = (size - 2 * off1) / PIT_HEIGHT;
+    const xs2 = (size - 2 * off2) / PIT_WIDTH;
+    const ys2 = (size - 2 * off2) / PIT_HEIGHT;
+
+    const l1 = off1 + x * xs1;
+    const t1 = off1 + y * ys1;
+    const r1 = l1 + xs1;
+    const b1 = t1 + ys1;
+
+    const l2 = off2 + x * xs2;
+    const t2 = off2 + y * ys2;
+    const r2 = l2 + xs2;
+    const b2 = t2 + ys2;
+
+    const cx = 0.5 * PIT_WIDTH;
+    const cy = 0.5 * PIT_HEIGHT;
+
+    const depthShade = 0.48 + 0.52 * ((PIT_DEPTH - z) / PIT_DEPTH);
+    const [h, s, baseL] = hsl;
+    const topL = Math.min(68, Math.round(baseL * depthShade));
+    const sideL1 = Math.max(14, Math.round(topL * 0.72));
+    const sideL2 = Math.max(10, Math.round(topL * 0.52));
+
+    const topCol = `hsl(${h}, ${s}%, ${topL}%)`;
+    const topCol2 = `hsl(${(h + 14) % 360}, ${s}%, ${Math.max(18, topL - 10)}%)`;
+    const sideCol = `hsl(${h}, ${s}%, ${sideL1}%)`;
+    const sideColDark = `hsl(${h}, ${s}%, ${sideL2}%)`;
+    const edgeCol = `hsla(${h}, 100%, ${Math.min(88, topL + 24)}%, 0.85)`;
+
+    ctx.lineWidth = 1.05;
+    ctx.strokeStyle = '#050816';
+
+    // Правая грань
+    if (faces[0] && x < cx) {
+      ctx.fillStyle = sideColDark;
+      ctx.beginPath();
+      ctx.moveTo(r1, t1);
+      ctx.lineTo(r2, t2);
+      ctx.lineTo(r2, b2);
+      ctx.lineTo(r1, b1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Нижняя грань
+    if (faces[1] && y + 1 < cy) {
+      ctx.fillStyle = sideCol;
+      ctx.beginPath();
+      ctx.moveTo(l1, b1);
+      ctx.lineTo(l2, b2);
+      ctx.lineTo(r2, b2);
+      ctx.lineTo(r1, b1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Левая грань
+    if (faces[2] && x > cx) {
+      ctx.fillStyle = sideColDark;
+      ctx.beginPath();
+      ctx.moveTo(l1, t1);
+      ctx.lineTo(l2, t2);
+      ctx.lineTo(l2, b2);
+      ctx.lineTo(l1, b1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Верхняя боковая грань
+    if (faces[3] && y > cy) {
+      ctx.fillStyle = sideCol;
+      ctx.beginPath();
+      ctx.moveTo(r1, t1);
+      ctx.lineTo(r2, t2);
+      ctx.lineTo(l2, t2);
+      ctx.lineTo(l1, t1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Лицевая верхняя крышка куба с неоновой фаской
+    if (faces[4]) {
+      const g = ctx.createLinearGradient(l1, t1, r1, b1);
+      g.addColorStop(0, topCol);
+      g.addColorStop(1, topCol2);
+      ctx.fillStyle = g;
+      ctx.fillRect(l1, t1, xs1, ys1);
+      ctx.strokeStyle = '#060a1c';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(l1, t1, xs1, ys1);
+
+      // Внутренний неоновый блик
+      if (xs1 > 10) {
+        ctx.strokeStyle = edgeCol;
+        ctx.lineWidth = 0.85;
+        ctx.strokeRect(l1 + 1.5, t1 + 1.5, xs1 - 3, ys1 - 3);
+      }
+    }
+  }
+
+  function renderSettledLayers(ctx, size) {
+    for (let z = LAYERS.length - 1; z >= 0; z--) {
+      const layer = LAYERS[z];
+      const hsl = DEPTH_COLORS[PIT_DEPTH - 1 - z] || NEON_DEPTH_PALETTE[0];
+
+      // Сначала боковые стенки кубов данного слоя
+      for (let y = 0; y < PIT_HEIGHT; y++) {
+        for (let x = 0; x < PIT_WIDTH; x++) {
+          if (layer[y][x]) {
+            const faces = [
+              x < PIT_WIDTH - 1 ? !layer[y][x + 1] : true,
+              y < PIT_HEIGHT - 1 ? !layer[y + 1][x] : true,
+              x > 0 ? !layer[y][x - 1] : true,
+              y > 0 ? !layer[y - 1][x] : true,
+              false
+            ];
+            renderSettledCube(ctx, size, x, y, z, hsl, faces);
+          }
+        }
+      }
+      // Затем верхние грани кубов слоя
+      for (let y = 0; y < PIT_HEIGHT; y++) {
+        for (let x = 0; x < PIT_WIDTH; x++) {
+          if (layer[y][x]) {
+            renderSettledCube(ctx, size, x, y, z, hsl, [false, false, false, false, true]);
+          }
+        }
+      }
+    }
+  }
+
+  function renderWireframePiece(ctx, size, x, y, z, piece, rotMat, strokeCol, glowCol, isGhost = false) {
+    const { cx, cy, cz } = piece;
+    ctx.save();
+    if (!isGhost) {
+      ctx.shadowColor = glowCol;
+      ctx.shadowBlur = 11;
+      ctx.lineWidth = 1.6 + 1.4 * ((PIT_DEPTH - z) / PIT_DEPTH);
+    } else {
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.25;
+    }
+    ctx.strokeStyle = strokeCol;
+    ctx.lineCap = 'round';
+
+    ctx.beginPath();
+    for (let i = 0; i < piece.lines.length; i++) {
+      const e = piece.lines[i];
+      const p1 = applyMat([e[0][0] - cx, e[0][1] - cy, e[0][2] - cz], rotMat);
+      const p2 = applyMat([e[1][0] - cx, e[1][1] - cy, e[1][2] - cz], rotMat);
+      const s1 = projectPitPoint(size, p1[0] + x + cx, p1[1] + y + cy, p1[2] + z + cz);
+      const s2 = projectPitPoint(size, p2[0] + x + cx, p2[1] + y + cy, p2[2] + z + cz);
+      ctx.moveTo(s1.x, s1.y);
+      ctx.lineTo(s2.x, s2.y);
+    }
+    ctx.stroke();
+
+    // Полупрозрачная заливка ячеек тени на дне для мгновенного чтения позиции
+    if (isGhost) {
+      ctx.setLineDash([]);
+      const gVoxels = projectVoxels(piece, Math.round(x), Math.round(y), Math.round(z), rotMat);
+      ctx.fillStyle = 'rgba(255, 233, 77, 0.12)';
+      for (let i = 0; i < gVoxels.length; i++) {
+        const [vx, vy, vz] = gVoxels[i];
+        const off = pitOffset(vz + 1, size);
+        const cw = (size - 2 * off) / PIT_WIDTH;
+        const ch = (size - 2 * off) / PIT_HEIGHT;
+        ctx.fillRect(off + vx * cw + 2, off + vy * ch + 2, Math.max(2, cw - 4), Math.max(2, ch - 4));
+      }
+    }
+    ctx.restore();
+  }
+
+  function renderPitEffects(ctx, size, dt) {
+    // 1. Вспышки очищенных слоёв
+    for (let i = layerFlashes.length - 1; i >= 0; i--) {
+      const fl = layerFlashes[i];
+      fl.life -= dt * 2.4;
+      if (fl.life <= 0) {
+        layerFlashes.splice(i, 1);
+        continue;
+      }
+      const off = pitOffset(fl.z + 0.5, size);
+      ctx.save();
+      ctx.strokeStyle = `hsla(${fl.hue}, 100%, 75%, ${fl.life})`;
+      ctx.fillStyle = `hsla(${fl.hue}, 100%, 65%, ${fl.life * 0.34})`;
+      ctx.lineWidth = 4 * fl.life + 1;
+      ctx.shadowColor = `hsl(${fl.hue}, 100%, 65%)`;
+      ctx.shadowBlur = 20;
+      ctx.fillRect(off, off, size - 2 * off, size - 2 * off);
+      ctx.strokeRect(off, off, size - 2 * off, size - 2 * off);
+      ctx.restore();
+    }
+
+    // 2. Лазерные трассеры быстрого сброса (спецэффект выстрела)
+    for (let i = dropBeams.length - 1; i >= 0; i--) {
+      const b = dropBeams[i];
+      b.life -= dt * 3.8;
+      if (b.life <= 0) {
+        dropBeams.splice(i, 1);
+        continue;
+      }
+      const pTop = projectPitPoint(size, b.x, b.y, b.z1);
+      const pBot = projectPitPoint(size, b.x, b.y, b.z2);
+      ctx.save();
+      ctx.strokeStyle = `hsla(${b.hue}, 100%, 72%, ${b.life * 0.9})`;
+      ctx.lineWidth = Math.max(1.5, 6 * b.life);
+      ctx.shadowColor = `hsl(${b.hue}, 100%, 60%)`;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.moveTo(pTop.x, pTop.y);
+      ctx.lineTo(pBot.x, pBot.y);
+      ctx.stroke();
+
+      ctx.fillStyle = `hsla(52, 100%, 78%, ${b.life})`;
+      ctx.beginPath();
+      ctx.arc(pBot.x, pBot.y, 6 * b.life, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 3. 3D-частицы разрушений и искр
+    for (let i = pitParticles.length - 1; i >= 0; i--) {
+      const p = pitParticles[i];
+      p.life -= dt * p.decay;
+      if (p.life <= 0) {
+        pitParticles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z = Math.max(0, Math.min(PIT_DEPTH, p.z + p.vz * dt));
+      p.vz += 5.5 * dt; // притяжение ко дну
+
+      const pt = projectPitPoint(size, p.x, p.y, p.z);
+      ctx.save();
+      ctx.fillStyle = `hsla(${p.hue}, 100%, 68%, ${p.life})`;
+      ctx.shadowColor = `hsl(${p.hue}, 100%, 60%)`;
+      ctx.shadowBlur = 8;
+      const r = Math.max(1, p.size * p.life);
+      ctx.fillRect(pt.x - r, pt.y - r, r * 2, r * 2);
+      ctx.restore();
+    }
+
+    // 4. Всплывающие очки
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.life -= dt * 1.15;
+      ft.y -= dt * 36;
+      if (ft.life <= 0) {
+        floatingTexts.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.font = `900 ${Math.round(15 * ft.scale)}px "Segoe UI", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = ft.color;
+      ctx.globalAlpha = Math.min(1, ft.life * 1.3);
+      ctx.shadowColor = ft.color;
+      ctx.shadowBlur = 10;
+      ctx.fillText(ft.text, Math.max(44, Math.min(size - 44, ft.x)), Math.max(22, ft.y));
+      ctx.restore();
+    }
+  }
+
+  // Гипнотическая 3D-анимация в колодце во время паузы (дань уважения оригиналу CubeOut)
+  function initPauseStars() {
+    pauseStars.length = 0;
+    for (let i = 0; i < 160; i++) {
+      pauseStars.push({
+        x: Math.random() * PIT_WIDTH,
+        y: Math.random() * PIT_HEIGHT,
+        z: Math.random() * PIT_DEPTH,
+        spd: 2.2 + Math.random() * 3.5,
+        hue: i % 2 === 0 ? 186 : 308
+      });
+    }
+  }
+
+  function renderPauseTunnel(ctx, size, dt, timeSec) {
+    ctx.fillStyle = 'rgba(4, 6, 18, 0.28)';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < pauseStars.length; i++) {
+      const st = pauseStars[i];
+      st.z -= st.spd * dt;
+      st.x += Math.sin(timeSec * 1.5 + st.z) * 0.45 * dt;
+      st.y += Math.cos(timeSec * 1.5 + st.x) * 0.45 * dt;
+      if (st.z <= 0.05) {
+        st.z = PIT_DEPTH;
+        st.x = Math.random() * PIT_WIDTH;
+        st.y = Math.random() * PIT_HEIGHT;
+      }
+      const pt = projectPitPoint(size, st.x, st.y, st.z);
+      const rad = Math.max(1.2, 5.5 * (1 - st.z / PIT_DEPTH));
+      ctx.fillStyle = `hsla(${st.hue}, 100%, 66%, 0.85)`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Отрисовка левой колонки глубины слоёв
+  function renderDepthColumn() {
+    if (!colCanvas || !colCtx) return;
+    const rect = colCanvas.getBoundingClientRect();
+    const w = Math.max(20, Math.floor(rect.width));
+    const h = Math.max(80, Math.floor(rect.height));
+    if (colCanvas.width !== w * dpr || colCanvas.height !== h * dpr) {
+      colCanvas.width = w * dpr;
+      colCanvas.height = h * dpr;
+    }
+    colCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    colCtx.clearRect(0, 0, w, h);
+
+    const gap = 3;
+    const slotH = (h - gap * (PIT_DEPTH + 1)) / PIT_DEPTH;
+    const fullCells = PIT_WIDTH * PIT_HEIGHT;
+    let occupiedLayers = 0;
+
+    for (let z = 0; z < PIT_DEPTH; z++) {
+      const y = gap + z * (slotH + gap);
+      const count = COUNTS[z] || 0;
+      const ratio = Math.min(1, count / fullCells);
+      const hsl = DEPTH_COLORS[PIT_DEPTH - 1 - z] || [186, 100, 55];
+
+      colCtx.fillStyle = 'rgba(12, 18, 42, 0.9)';
+      colCtx.fillRect(3, y, w - 6, slotH);
+
+      if (count > 0) {
+        occupiedLayers++;
+        const fillW = Math.max(4, (w - 8) * ratio);
+        colCtx.fillStyle = `hsl(${hsl[0]}, ${hsl[1]}%, ${hsl[2]}%)`;
+        colCtx.shadowColor = `hsl(${hsl[0]}, 100%, 60%)`;
+        colCtx.shadowBlur = 6;
+        colCtx.fillRect(4, y + 1, fillW, Math.max(2, slotH - 2));
+        colCtx.shadowBlur = 0;
+      }
+
+      colCtx.strokeStyle = count > 0 ? `hsla(${hsl[0]}, 100%, 70%, 0.7)` : 'rgba(0, 240, 255, 0.16)';
+      colCtx.lineWidth = 1;
+      colCtx.strokeRect(3, y, w - 6, slotH);
+    }
+
+    const lbl = document.getElementById('depthCountLabel');
+    if (lbl) lbl.textContent = `${occupiedLayers}/${PIT_DEPTH}`;
+  }
+
+  // Голограмма следующей 3D-фигуры
+  function renderNextPreview(timeSec) {
+    if (!nextCanvas || !nextCtx || !STATE.nextPiece) return;
+    const w = 112, h = 92;
+    if (nextCanvas.width !== w * dpr || nextCanvas.height !== h * dpr) {
+      nextCanvas.width = w * dpr;
+      nextCanvas.height = h * dpr;
+    }
+    nextCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    nextCtx.clearRect(0, 0, w, h);
+
+    const p = STATE.nextPiece;
+    const rot = matmult(rotMatrixX(0.55), rotMatrixY(timeSec * 1.15));
+    const span = Math.max(p.bb.x[1] - p.bb.x[0], p.bb.y[1] - p.bb.y[0], p.bb.z[1] - p.bb.z[0], 1.6);
+    const scale = Math.min(w, h) / (span + 1.55);
+
+    nextCtx.save();
+    nextCtx.strokeStyle = '#00f0ff';
+    nextCtx.shadowColor = '#00f0ff';
+    nextCtx.shadowBlur = 8;
+    nextCtx.lineWidth = 1.7;
+    nextCtx.beginPath();
+    for (let i = 0; i < p.lines.length; i++) {
+      const e = p.lines[i];
+      const a = applyMat([e[0][0] - p.rawCx, e[0][1] - p.rawCy, e[0][2] - p.rawCz], rot);
+      const b = applyMat([e[1][0] - p.rawCx, e[1][1] - p.rawCy, e[1][2] - p.rawCz], rot);
+      const perspA = 1 / (1 + a[2] * 0.12);
+      const perspB = 1 / (1 + b[2] * 0.12);
+      nextCtx.moveTo(w / 2 + a[0] * scale * perspA, h / 2 + a[1] * scale * perspA);
+      nextCtx.lineTo(w / 2 + b[0] * scale * perspB, h / 2 + b[1] * scale * perspB);
+    }
+    nextCtx.stroke();
+    nextCtx.restore();
+  }
+
+  // =========================================================================
+  // 8. ДИНАМИЧНОЕ ОФОРМЛЕНИЕ ЗА ПРЕДЕЛАМИ ИГРОВОГО ПОЛЯ (bgCanvas, п. 3.11)
+  // =========================================================================
+  function initBackgroundScene() {
+    bgPolycubes.length = 0;
+    const pool = PIECES.basic || [];
+    const colors = ['#00f0ff', '#ff00d4', '#a855ff', '#ffe94d', '#00ff88'];
+    for (let i = 0; i < 14; i++) {
+      bgPolycubes.push({
+        piece: pool[i % pool.length],
+        side: i % 2 === 0 ? 'left' : 'right',
+        nx: 0.05 + Math.random() * 0.22,
+        ny: Math.random(),
+        vy: -0.025 - Math.random() * 0.04,
+        ax: Math.random() * Math.PI * 2,
+        ay: Math.random() * Math.PI * 2,
+        vax: (Math.random() - 0.5) * 0.9,
+        vay: (Math.random() - 0.5) * 0.9,
+        scale: 12 + Math.random() * 14,
+        color: colors[i % colors.length],
+        alpha: 0.16 + Math.random() * 0.22
+      });
+    }
+  }
+
+  function renderBackgroundScene(dt, timeSec) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (bgCanvas.width !== Math.floor(w * dpr) || bgCanvas.height !== Math.floor(h * dpr)) {
+      bgCanvas.width = Math.floor(w * dpr);
+      bgCanvas.height = Math.floor(h * dpr);
+    }
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bgCtx.clearRect(0, 0, w, h);
+
+    // Движущаяся киберпанк-сетка горизонта внизу экрана
+    const horizonY = h * 0.68;
+    const speedBoost = 1 + GAME_SPEED * 0.45;
+    const scroll = (timeSec * 28 * speedBoost) % 40;
+
+    bgCtx.save();
+    bgCtx.strokeStyle = 'rgba(0, 240, 255, 0.08)';
+    bgCtx.lineWidth = 1;
+    bgCtx.beginPath();
+    for (let i = -8; i <= 8; i++) {
+      bgCtx.moveTo(w / 2 + i * 28, horizonY);
+      bgCtx.lineTo(w / 2 + i * 190, h);
+    }
+    for (let row = 0; row < 8; row++) {
+      const t = ((row * 40 + scroll) / 320);
+      const y = horizonY + Math.pow(t, 1.75) * (h - horizonY);
+      bgCtx.moveTo(0, y);
+      bgCtx.lineTo(w, y);
+    }
+    bgCtx.stroke();
+
+    // Парящие 3D-поликубы по краям за пределами игрового поля
+    for (let i = 0; i < bgPolycubes.length; i++) {
+      const obj = bgPolycubes[i];
+      if (!obj.piece) continue;
+      obj.ny += obj.vy * dt * speedBoost;
+      if (obj.ny < -0.12) obj.ny = 1.12;
+      obj.ax += obj.vax * dt * speedBoost;
+      obj.ay += obj.vay * dt * speedBoost;
+
+      const cx = obj.side === 'left' ? w * obj.nx : w * (1 - obj.nx);
+      const cy = h * obj.ny;
+      const rot = matmult(rotMatrixX(obj.ax), rotMatrixY(obj.ay));
+      const p = obj.piece;
+
+      bgCtx.strokeStyle = obj.color;
+      bgCtx.globalAlpha = obj.alpha;
+      bgCtx.lineWidth = 1.25;
+      bgCtx.beginPath();
+      for (let eIdx = 0; eIdx < p.lines.length; eIdx++) {
+        const edge = p.lines[eIdx];
+        const a = applyMat([edge[0][0] - p.rawCx, edge[0][1] - p.rawCy, edge[0][2] - p.rawCz], rot);
+        const b = applyMat([edge[1][0] - p.rawCx, edge[1][1] - p.rawCy, edge[1][2] - p.rawCz], rot);
+        bgCtx.moveTo(cx + a[0] * obj.scale, cy + a[1] * obj.scale);
+        bgCtx.lineTo(cx + b[0] * obj.scale, cy + b[1] * obj.scale);
+      }
+      bgCtx.stroke();
+    }
+    bgCtx.globalAlpha = 1;
+
+    // Расходящиеся ударные волны при сбросе, взрывах слоёв и рубежах 100 очков
+    for (let i = bgShockwaves.length - 1; i >= 0; i--) {
+      const sw = bgShockwaves[i];
+      sw.r += dt * 720;
+      sw.alpha -= dt * 0.95;
+      if (sw.alpha <= 0 || sw.r > sw.maxR) {
+        bgShockwaves.splice(i, 1);
+        continue;
+      }
+      bgCtx.strokeStyle = sw.color;
+      bgCtx.globalAlpha = Math.max(0, sw.alpha);
+      bgCtx.lineWidth = sw.width;
+      bgCtx.shadowColor = sw.color;
+      bgCtx.shadowBlur = 18;
+      bgCtx.beginPath();
+      bgCtx.arc(w / 2, h / 2, sw.r, 0, Math.PI * 2);
+      bgCtx.stroke();
+      bgCtx.shadowBlur = 0;
+    }
+    bgCtx.restore();
+  }
+
+  // =========================================================================
+  // 9. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ (60 FPS requestAnimationFrame)
+  // =========================================================================
+  let lastFrameTime = performance.now();
+
+  function mainLoop(now) {
+    const dtMs = Math.min(60, Math.max(1, now - lastFrameTime));
+    const dt = dtMs / 1000;
+    const timeSec = now / 1000;
+    lastFrameTime = now;
+
+    // 1. Фон за пределами поля
+    renderBackgroundScene(dt, timeSec);
+
+    // 2. Логика активной игры
+    if (STATE.mode === 'playing') {
+      const fallDelay = SPEED_MAP[GAME_SPEED] || 2000;
+      if (!STATE.touchdown_flag && now - STATE.lastFallAt >= fallDelay) {
+        STATE.lastFallAt = now;
+        const nv = projectVoxels(STATE.piece, STATE.new_x, STATE.new_y, STATE.new_z + 1, STATE.new_matrix);
+        if (!isOverlapLayers(nv)) {
+          beginPieceAnim(false);
+          STATE.new_z += 1;
+        } else {
+          finalizeTouchdown(0);
+        }
+      }
+
+      if (STATE.progress < 1) {
+        STATE.progress = Math.min(1, STATE.progress + dtMs / ANIM_DURATION);
+      }
+
+      STATE.current_x = STATE.start_x + STATE.progress * (STATE.new_x - STATE.start_x);
+      STATE.current_y = STATE.start_y + STATE.progress * (STATE.new_y - STATE.start_y);
+      STATE.current_z = STATE.start_z + STATE.progress * (STATE.new_z - STATE.start_z);
+
+      if (STATE.progress >= 1) {
+        STATE.current_matrix = STATE.new_matrix;
+        STATE.new_angles = [0, 0, 0];
+        if (STATE.touchdown_flag) {
+          const bonus = Math.max(0, STATE.touchdown_flag - 1);
+          finalizeTouchdown(bonus);
+        }
+      } else {
+        const ang = [
+          STATE.progress * STATE.new_angles[0],
+          STATE.progress * STATE.new_angles[1],
+          STATE.progress * STATE.new_angles[2]
+        ];
+        STATE.current_matrix = matmult(combinedRotMatrix(ang), STATE.start_matrix);
+      }
+    }
+
+    if (STATE.blockedFlash > 0) STATE.blockedFlash = Math.max(0, STATE.blockedFlash - dt * 5);
+    if (STATE.shakeTime > 0) STATE.shakeTime = Math.max(0, STATE.shakeTime - dt);
+
+    // 3. Отрисовка 3D-шахты
+    pitCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pitCtx.save();
+    if (STATE.shakeTime > 0) {
+      const sx = (Math.random() - 0.5) * 2 * STATE.shakeMag;
+      const sy = (Math.random() - 0.5) * 2 * STATE.shakeMag;
+      pitCtx.translate(sx, sy);
+    }
+
+    if (STATE.mode === 'paused') {
+      renderPauseTunnel(pitCtx, pitCssSize, dt, timeSec);
+    } else {
+      renderPitGrid(pitCtx, pitCssSize);
+      renderSettledLayers(pitCtx, pitCssSize);
+
+      if (STATE.mode === 'playing' && STATE.piece) {
+        if (SHOW_GHOST) {
+          const gz = computeGhostZ();
+          if (gz > STATE.current_z + 0.15) {
+            renderWireframePiece(pitCtx, pitCssSize, STATE.new_x, STATE.new_y, gz, STATE.piece, STATE.new_matrix, 'rgba(255, 233, 77, 0.55)', '#ffe94d', true);
+          }
+        }
+        const pieceStroke = STATE.blockedFlash > 0 ? '#ff3355' : '#00f0ff';
+        const pieceGlow = STATE.blockedFlash > 0 ? '#ff3355' : '#00f0ff';
+        renderWireframePiece(pitCtx, pitCssSize, STATE.current_x, STATE.current_y, STATE.current_z, STATE.piece, STATE.current_matrix, pieceStroke, pieceGlow, false);
+      }
+
+      renderPitEffects(pitCtx, pitCssSize, dt);
+
+      if (STATE.mode === 'menu' || STATE.mode === 'gameover') {
+        pitCtx.fillStyle = 'rgba(5, 8, 22, 0.45)';
+        pitCtx.fillRect(0, 0, pitCssSize, pitCssSize);
+      }
+    }
+    pitCtx.restore();
+
+    // 4. Голограмма следующей фигуры на десктопной панели
+    if (STATE.mode === 'playing') {
+      renderNextPreview(timeSec);
+    }
+
+    requestAnimationFrame(mainLoop);
+  }
+
+  // =========================================================================
+  // 10. АДАПТИВНОЕ МАСШТАБИРОВАНИЕ И СКРЫТИЕ ПАНЕЛИ ПОИСКА НА МОБИЛЬНЫХ
+  // =========================================================================
+  function updateCanvasLayout() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const stageEl = document.getElementById('stage');
+    if (!stageEl) return;
+
+    const stageRect = stageEl.getBoundingClientRect();
+    const isDesktopWide = window.innerWidth > 900;
+    const depthW = isDesktopWide ? 60 : 44;
+    const sideW = isDesktopWide ? 214 : 0;
+    const gaps = isDesktopWide ? 56 : 24;
+
+    const availW = Math.max(200, stageRect.width - depthW - sideW - gaps);
+    const availH = Math.max(200, stageRect.height - 12);
+    pitCssSize = Math.floor(Math.max(200, Math.min(availW, availH, 680)));
+
+    document.documentElement.style.setProperty('--pit-size', `${pitCssSize}px`);
+    pitCanvas.width = Math.floor(pitCssSize * dpr);
+    pitCanvas.height = Math.floor(pitCssSize * dpr);
+
+    renderDepthColumn();
+  }
+
+  window.addEventListener('resize', updateCanvasLayout);
+  window.visualViewport?.addEventListener('resize', updateCanvasLayout);
+
+  // Скрытие адресной/поисковой панели мобильного браузера во время игры (п. 3.15)
+  function isMobileDevice() {
+    return window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900;
+  }
+
+  async function enterMobileImmersiveMode() {
+    if (!isMobileDevice()) return;
+    document.body.classList.add('mobile-playing');
+    try {
+      const docEl = document.documentElement;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (docEl.requestFullscreen) {
+          await docEl.requestFullscreen({ navigationUI: 'hide' });
+        } else if (docEl.webkitRequestFullscreen) {
+          docEl.webkitRequestFullscreen();
+        }
+      }
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        screen.orientation.lock('portrait').catch(() => {});
+      }
+    } catch (_) {}
+    setTimeout(() => {
+      window.scrollTo(0, 1);
+      updateCanvasLayout();
+    }, 80);
+  }
+
+  function exitMobileImmersiveMode() {
+    document.body.classList.remove('mobile-playing');
+    updateCanvasLayout();
+  }
+
+  function toggleFullscreenManual() {
+    const docEl = document.documentElement;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      if (docEl.requestFullscreen) {
+        docEl.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+      } else if (docEl.webkitRequestFullscreen) {
+        docEl.webkitRequestFullscreen();
+      }
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if (document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+    }
+    setTimeout(updateCanvasLayout, 120);
+  }
+
+  // =========================================================================
+  // 11. УПРАВЛЕНИЕ: КЛАВИАТУРА, МЫШЬ, СВАЙПЫ И ПЕРЕТАСКИВАНИЕ (DRAG)
+  // =========================================================================
+  function prettyKeyCode(code) {
+    const map = {
+      ArrowLeft: '←',
+      ArrowRight: '→',
+      ArrowUp: '↑',
+      ArrowDown: '↓',
+      Space: 'Пробел',
+      Enter: 'Enter',
+      ShiftLeft: 'L-Shift',
+      ShiftRight: 'R-Shift',
+      ControlLeft: 'L-Ctrl',
+      ControlRight: 'R-Ctrl',
+      KeyQ: 'Q (Й)',
+      KeyW: 'W (Ц)',
+      KeyE: 'E (У)',
+      KeyA: 'A (Ф)',
+      KeyS: 'S (Ы)',
+      KeyD: 'D (В)',
+      KeyZ: 'Z (Я)',
+      KeyX: 'X (Ч)',
+      KeyC: 'C (С)'
+    };
+    if (map[code]) return map[code];
+    if (code && code.startsWith('Key')) return code.slice(3);
+    if (code && code.startsWith('Digit')) return code.slice(5);
+    return code || '—';
+  }
+
+  function highlightControlButton(actionId) {
+    const btns = document.querySelectorAll(`[data-action="${actionId}"]`);
+    btns.forEach(btn => {
+      btn.classList.add('active-key');
+      setTimeout(() => btn.classList.remove('active-key'), 130);
+    });
+  }
+
+  // Клавиатура
+  window.addEventListener('keydown', (e) => {
+    // Режим переназначения клавиши в окне настроек
+    if (listeningActionId) {
+      e.preventDefault();
+      if (e.code !== 'Escape') {
+        KEYMAP[listeningActionId] = e.code;
+      }
+      listeningActionId = null;
+      renderKeymapRows();
+      return;
+    }
+
+    // Если открыты информационные модалки — закрываем по Esc
+    const openInfoModals = ['helpModal', 'aboutModal', 'settingsModal', 'localLbModal']
+      .map(id => document.getElementById(id))
+      .filter(el => el && !el.classList.contains('hidden'));
+    if (openInfoModals.length > 0) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        openInfoModals.forEach(el => el.classList.add('hidden'));
+      }
+      return;
+    }
+
+    if (STATE.mode === 'menu' || STATE.mode === 'gameover') {
+      if (e.code === 'KeyB' || e.code === 'Enter') {
+        e.preventDefault();
+        startNewGame();
+      }
+      return;
+    }
+
+    if (e.code === 'KeyP') {
+      e.preventDefault();
+      togglePause();
+      return;
+    }
+
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      if (STATE.mode === 'playing') togglePause();
+      else if (STATE.mode === 'paused') returnToStartScreen();
+      return;
+    }
+
+    if (STATE.mode === 'paused') {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        togglePause();
+      }
+      return;
+    }
+
+    if (STATE.mode === 'playing') {
+      for (const act of Object.keys(KEYMAP)) {
+        if (KEYMAP[act] === e.code) {
+          e.preventDefault();
+          performAction(act);
+          return;
+        }
+      }
+    }
+  });
+
+  // Жесты свайпов и перетаскивания (touchstart, touchmove, touchend) + мышь на 3D-шахте
+  let touchState = {
+    active: false,
+    startX: 0,
+    startY: 0,
+    accumX: 0,
+    accumY: 0,
+    movedCells: false,
+    startTime: 0,
+    lastTapTime: 0
+  };
+
+  pitCanvas.addEventListener('touchstart', (e) => {
+    if (STATE.mode !== 'playing') return;
+    Sound.unlock();
+    if (e.touches.length === 1) {
+      const t = e.touches[0];
+      touchState.active = true;
+      touchState.startX = t.clientX;
+      touchState.startY = t.clientY;
+      touchState.accumX = t.clientX;
+      touchState.accumY = t.clientY;
+      touchState.movedCells = false;
+      touchState.startTime = performance.now();
+    } else if (e.touches.length === 2) {
+      // Касание двумя пальцами — вращение по оси X
+      touchState.active = false;
+      performAction('A+');
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  pitCanvas.addEventListener('touchmove', (e) => {
+    if (!touchState.active || STATE.mode !== 'playing' || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const stepThreshold = Math.max(24, (pitCssSize / PIT_WIDTH) * 0.62);
+    const dx = t.clientX - touchState.accumX;
+    const dy = t.clientY - touchState.accumY;
+
+    if (Math.abs(dx) >= stepThreshold || Math.abs(dy) >= stepThreshold) {
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        const steps = Math.trunc(dx / stepThreshold);
+        for (let i = 0; i < Math.abs(steps); i++) {
+          performAction(steps > 0 ? 'X+' : 'X-');
+        }
+        touchState.accumX += steps * stepThreshold;
+      } else {
+        const steps = Math.trunc(dy / stepThreshold);
+        for (let i = 0; i < Math.abs(steps); i++) {
+          performAction(steps > 0 ? 'Y+' : 'Y-');
+        }
+        touchState.accumY += steps * stepThreshold;
+      }
+      touchState.movedCells = true;
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  pitCanvas.addEventListener('touchend', (e) => {
+    if (STATE.mode !== 'playing') return;
+    const now = performance.now();
+    if (touchState.active && !touchState.movedCells && (now - touchState.startTime) < 260) {
+      if (now - touchState.lastTapTime < 260) {
+        // Двойной тап — лазерный сброс
+        performAction('DROP');
+        touchState.lastTapTime = 0;
+      } else {
+        // Одиночный быстрый тап по шахте — поворот в плоскости Z
+        performAction('C+');
+        touchState.lastTapTime = now;
+      }
+    }
+    touchState.active = false;
+    e.preventDefault();
+  }, { passive: false });
+
+  // Перетаскивание мышью, колёсико и двойной клик на ПК
+  let mouseDrag = { down: false, accumX: 0, accumY: 0, moved: false };
+  pitCanvas.addEventListener('mousedown', (e) => {
+    if (STATE.mode !== 'playing' || e.button !== 0) return;
+    Sound.unlock();
+    mouseDrag.down = true;
+    mouseDrag.accumX = e.clientX;
+    mouseDrag.accumY = e.clientY;
+    mouseDrag.moved = false;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!mouseDrag.down || STATE.mode !== 'playing') return;
+    const step = Math.max(26, (pitCssSize / PIT_WIDTH) * 0.65);
+    const dx = e.clientX - mouseDrag.accumX;
+    const dy = e.clientY - mouseDrag.accumY;
+    if (Math.abs(dx) >= step) {
+      performAction(dx > 0 ? 'X+' : 'X-');
+      mouseDrag.accumX = e.clientX;
+      mouseDrag.moved = true;
+    }
+    if (Math.abs(dy) >= step) {
+      performAction(dy > 0 ? 'Y+' : 'Y-');
+      mouseDrag.accumY = e.clientY;
+      mouseDrag.moved = true;
+    }
+  });
+
+  window.addEventListener('mouseup', () => {
+    mouseDrag.down = false;
+  });
+
+  pitCanvas.addEventListener('dblclick', (e) => {
+    if (STATE.mode !== 'playing') return;
+    e.preventDefault();
+    performAction('DROP');
+  });
+
+  pitCanvas.addEventListener('wheel', (e) => {
+    if (STATE.mode !== 'playing') return;
+    e.preventDefault();
+    performAction(e.deltaY > 0 ? 'C+' : 'C-');
+  }, { passive: false });
+
+  pitCanvas.addEventListener('contextmenu', (e) => {
+    if (STATE.mode === 'playing') {
+      e.preventDefault();
+      performAction('A+');
+    }
+  });
+
+  // Все экранные кнопки с атрибутом data-action (ПК и мобильный док)
+  document.querySelectorAll('[data-action]').forEach(btn => {
+    const act = btn.getAttribute('data-action');
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      Sound.unlock();
+      performAction(act);
+    });
+  });
+
+  // =========================================================================
+  // 12. УПРАВЛЕНИЕ РЕЖИМАМИ UI, НАСТРОЙКАМИ И СОХРАНЕНИЕМ
+  // =========================================================================
+  function formatInt(n) {
+    return Number(n || 0).toLocaleString('ru-RU');
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function updateHudNumbers(bumpScore = false) {
+    const scoreEl = document.getElementById('hudScore');
+    if (scoreEl) {
+      scoreEl.textContent = formatInt(STATE.score);
+      if (bumpScore) {
+        scoreEl.classList.remove('bump');
+        void scoreEl.offsetWidth;
+        scoreEl.classList.add('bump');
+        setTimeout(() => scoreEl.classList.remove('bump'), 150);
+      }
+    }
+    const myBestEl = document.getElementById('hudMyBest');
+    if (myBestEl) myBestEl.textContent = formatInt(cachedMyBest);
+    const glBestEl = document.getElementById('hudGlobalBest');
+    if (glBestEl) glBestEl.textContent = formatInt(cachedGlobalBest);
+
+    const lvlEl = document.getElementById('hudLevel');
+    if (lvlEl) lvlEl.textContent = String(GAME_SPEED);
+    const pcsEl = document.getElementById('hudPieces');
+    if (pcsEl) pcsEl.textContent = formatInt(STATE.piecesPlaced);
+    const lyrEl = document.getElementById('hudLayers');
+    if (lyrEl) lyrEl.textContent = formatInt(STATE.layersCleared);
+
+    const nextMilestone = (Math.floor(STATE.score / 100) + 1) * 100;
+    const progressPct = STATE.score % 100;
+    const msEl = document.getElementById('hudMilestone');
+    if (msEl) msEl.textContent = formatInt(nextMilestone);
+    const barEl = document.getElementById('milestoneBar');
+    if (barEl) barEl.style.width = `${progressPct}%`;
+
+    const setShort = { flat: 'FLAT', basic: '3D', extended: 'EXT' }[SET] || 'FLAT';
+    const pitEl = document.getElementById('hudPitInfo');
+    if (pitEl) pitEl.textContent = `${PIT_WIDTH}×${PIT_HEIGHT}×${PIT_DEPTH}·${setShort}`;
+  }
+
+  function saveUserSettings() {
+    try {
+      localStorage.setItem(LS_SETTINGS_KEY, JSON.stringify({
+        set: SET,
+        pit: `${PIT_WIDTH}x${PIT_HEIGHT}x${PIT_DEPTH}`,
+        speed: SPEED,
+        rotSpeed: ROT_SPEED_MODE,
+        ghost: SHOW_GHOST,
+        sound: Sound.isEnabled()
+      }));
+    } catch (_) {}
+  }
+
+  function loadUserSettings() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LS_SETTINGS_KEY) || 'null');
+      if (raw) {
+        if (TEMPLATES[raw.set]) SET = raw.set;
+        if (typeof raw.pit === 'string' && raw.pit.includes('x')) {
+          const [w, h, d] = raw.pit.split('x').map(Number);
+          if (w >= 3 && h >= 3 && d >= 6) {
+            PIT_WIDTH = w;
+            PIT_HEIGHT = h;
+            PIT_DEPTH = d;
+          }
+        }
+        if (Number.isInteger(raw.speed) && raw.speed >= 0 && raw.speed <= 4) {
+          SPEED = raw.speed;
+          GAME_SPEED = SPEED;
+        }
+        if (ANIM_DURATIONS[raw.rotSpeed]) {
+          ROT_SPEED_MODE = raw.rotSpeed;
+          ANIM_DURATION = ANIM_DURATIONS[ROT_SPEED_MODE];
+        }
+        if (typeof raw.ghost === 'boolean') SHOW_GHOST = raw.ghost;
+        if (typeof raw.sound === 'boolean') Sound.setEnabled(raw.sound);
+      }
+
+      const savedKeys = JSON.parse(localStorage.getItem(LS_KEYMAP_KEY) || 'null');
+      if (savedKeys && typeof savedKeys === 'object') {
+        KEYMAP = { ...KEYMAP_DEFAULT, ...savedKeys };
+      }
+    } catch (_) {}
+  }
+
+  function syncSettingsUiSelectors() {
+    const activateSeg = (containerId, val) => {
+      document.querySelectorAll(`#${containerId} .seg-btn`).forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.val === String(val));
+      });
+    };
+    activateSeg('setSelector', SET);
+    activateSeg('pitSelector', `${PIT_WIDTH}x${PIT_HEIGHT}x${PIT_DEPTH}`);
+    activateSeg('levelSelector', String(SPEED));
+    activateSeg('rotSpeedSelector', ROT_SPEED_MODE);
+    syncSoundButtons();
+    syncGhostButton();
+  }
+
+  function bindSegSelector(containerId, onChange) {
+    document.querySelectorAll(`#${containerId} .seg-btn`).forEach(btn => {
+      btn.addEventListener('click', () => {
+        Sound.unlock();
+        Sound.move();
+        onChange(btn.dataset.val);
+        syncSettingsUiSelectors();
+        saveUserSettings();
+      });
+    });
+  }
+
+  bindSegSelector('setSelector', (val) => {
+    if (TEMPLATES[val]) {
+      SET = val;
+      resetAllowedPieces();
+      updateHudNumbers(false);
+    }
+  });
+
+  bindSegSelector('pitSelector', (val) => {
+    const [w, h, d] = val.split('x').map(Number);
+    PIT_WIDTH = w;
+    PIT_HEIGHT = h;
+    PIT_DEPTH = d;
+    initDepthColors(PIT_DEPTH);
+    resetAllowedPieces();
+    resetPit(true);
+    renderDepthColumn();
+    updateHudNumbers(false);
+  });
+
+  bindSegSelector('levelSelector', (val) => {
+    SPEED = parseInt(val, 10) || 0;
+    GAME_SPEED = SPEED;
+    updateHudNumbers(false);
+  });
+
+  bindSegSelector('rotSpeedSelector', (val) => {
+    if (ANIM_DURATIONS[val]) {
+      ROT_SPEED_MODE = val;
+      ANIM_DURATION = ANIM_DURATIONS[val];
+    }
+  });
+
+  function syncSoundButtons() {
+    const on = Sound.isEnabled();
+    const hdrBtn = document.getElementById('soundBtn');
+    if (hdrBtn) {
+      hdrBtn.textContent = on ? '🔊' : '🔇';
+      hdrBtn.classList.toggle('muted', !on);
+    }
+    const modBtn = document.getElementById('soundModalToggleBtn');
+    if (modBtn) {
+      modBtn.textContent = on ? 'ВКЛ' : 'ВЫКЛ';
+      modBtn.classList.toggle('off', !on);
+    }
+  }
+
+  function syncGhostButton() {
+    const gBtn = document.getElementById('ghostToggleBtn');
+    if (gBtn) {
+      gBtn.textContent = SHOW_GHOST ? 'ВКЛ' : 'ВЫКЛ';
+      gBtn.classList.toggle('off', !SHOW_GHOST);
+    }
+  }
+
+  function toggleSound() {
+    Sound.setEnabled(!Sound.isEnabled());
+    if (Sound.isEnabled()) {
+      Sound.unlock();
+      Sound.move();
+    }
+    syncSoundButtons();
+    saveUserSettings();
+  }
+
+  document.getElementById('soundBtn')?.addEventListener('click', toggleSound);
+  document.getElementById('soundModalToggleBtn')?.addEventListener('click', toggleSound);
+  document.getElementById('fullscreenBtn')?.addEventListener('click', toggleFullscreenManual);
+
+  document.getElementById('ghostToggleBtn')?.addEventListener('click', () => {
+    SHOW_GHOST = !SHOW_GHOST;
+    syncGhostButton();
+    saveUserSettings();
+  });
+
+  // Рендер списка переназначения клавиш
+  function renderKeymapRows() {
+    const container = document.getElementById('keymapList');
+    if (!container) return;
+    container.innerHTML = '';
+    ACTION_LABELS.forEach(({ id, label }) => {
+      const row = document.createElement('div');
+      row.className = 'key-row' + (listeningActionId === id ? ' listening' : '');
+      row.innerHTML = `
+        <span class="key-row-lbl">${escapeHtml(label)}</span>
+        <span class="key-row-val">${listeningActionId === id ? 'Нажмите клавишу…' : escapeHtml(prettyKeyCode(KEYMAP[id]))}</span>
+      `;
+      row.addEventListener('click', () => {
+        listeningActionId = id;
+        renderKeymapRows();
+      });
+      container.appendChild(row);
+    });
+  }
+
+  document.getElementById('resetKeysBtn')?.addEventListener('click', () => {
+    KEYMAP = { ...KEYMAP_DEFAULT };
+    listeningActionId = null;
+    renderKeymapRows();
+  });
+
+  document.getElementById('saveKeysBtn')?.addEventListener('click', () => {
+    listeningActionId = null;
+    try {
+      localStorage.setItem(LS_KEYMAP_KEY, JSON.stringify(KEYMAP));
+    } catch (_) {}
+    document.getElementById('settingsModal')?.classList.add('hidden');
+  });
+
+  // Открытие и закрытие модальных окон
+  function openModal(id) {
+    listeningActionId = null;
+    if (id === 'settingsModal') renderKeymapRows();
+    if (STATE.mode === 'playing') togglePause(true);
+    document.getElementById(id)?.classList.remove('hidden');
+  }
+
+  document.getElementById('openHelpBtn')?.addEventListener('click', () => openModal('helpModal'));
+  document.getElementById('sideHelpBtn')?.addEventListener('click', () => openModal('helpModal'));
+  document.getElementById('openAboutBtn')?.addEventListener('click', () => openModal('aboutModal'));
+  document.getElementById('openSettingsBtn')?.addEventListener('click', () => openModal('settingsModal'));
+  document.getElementById('sideKeysBtn')?.addEventListener('click', () => openModal('settingsModal'));
+
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      listeningActionId = null;
+      const targetId = btn.getAttribute('data-close');
+      document.getElementById(targetId)?.classList.add('hidden');
+    });
+  });
+
+  // =========================================================================
+  // 13. ЗАПУСК ПАРТИИ, ПАУЗА, ЗАВЕРШЕНИЕ И ВОЗВРАТ В ЗАСТАВКУ
+  // =========================================================================
+  function startNewGame() {
+    Sound.unlock();
+    Sound.start();
+    enterMobileImmersiveMode();
+
+    document.getElementById('startOverlay')?.classList.add('hidden');
+    document.getElementById('pauseOverlay')?.classList.add('hidden');
+    document.getElementById('gameOverOverlay')?.classList.add('hidden');
+
+    loadStats();
+    initDepthColors(PIT_DEPTH);
+    resetAllowedPieces();
+    resetPit(false);
+
+    GAME_SPEED = SPEED;
+    STATE.score = 0;
+    STATE.piecesPlaced = 0;
+    STATE.layersCleared = 0;
+    STATE.startBestScore = cachedMyBest;
+    STATE.recordBeatenThisRun = false;
+    STATE.mode = 'playing';
+
+    dropBeams.length = 0;
+    pitParticles.length = 0;
+    layerFlashes.length = 0;
+    floatingTexts.length = 0;
+
+    updateHudNumbers(false);
+    renderDepthColumn();
+    updateDangerFrame();
+    updateCanvasLayout();
+
+    spawnPiece(true);
+  }
+
+  function togglePause(forcePause = false) {
+    if (STATE.mode === 'playing') {
+      STATE.mode = 'paused';
+      initPauseStars();
+      document.getElementById('pauseOverlay')?.classList.remove('hidden');
+    } else if (STATE.mode === 'paused' && !forcePause) {
+      STATE.mode = 'playing';
+      STATE.lastFallAt = performance.now();
+      document.getElementById('pauseOverlay')?.classList.add('hidden');
+    }
+  }
+
+  function returnToStartScreen() {
+    STATE.mode = 'menu';
+    exitMobileImmersiveMode();
+    resetPit(true);
+    renderDepthColumn();
+    updateDangerFrame();
+    document.getElementById('pauseOverlay')?.classList.add('hidden');
+    document.getElementById('gameOverOverlay')?.classList.add('hidden');
+    document.getElementById('startOverlay')?.classList.remove('hidden');
+  }
+
+  function triggerGameOver() {
+    if (STATE.mode === 'gameover') return;
+    STATE.mode = 'gameover';
+    exitMobileImmersiveMode();
+    Sound.gameOver();
+    spawnBgShockwave('#ff3355', 1.3);
+
+    const finalScore = STATE.score;
+    const isNewRecord = finalScore > 0 && finalScore > STATE.startBestScore;
+
+    const pLine = document.getElementById('goPlayerLine');
+    if (pLine) pLine.textContent = `Игрок: ${currentPlayer ? currentPlayer : 'ГОСТЬ'}`;
+    const sEl = document.getElementById('goFinalScore');
+    if (sEl) sEl.textContent = formatInt(finalScore);
+    const pcsEl = document.getElementById('goPieces');
+    if (pcsEl) pcsEl.textContent = formatInt(STATE.piecesPlaced);
+    const lyrEl = document.getElementById('goLayers');
+    if (lyrEl) lyrEl.textContent = formatInt(STATE.layersCleared);
+    const modeEl = document.getElementById('goMode');
+    const setRu = { flat: 'Плоский', basic: '3D', extended: 'Расшир.' }[SET] || SET;
+    if (modeEl) modeEl.textContent = `${PIT_WIDTH}×${PIT_HEIGHT}×${PIT_DEPTH} · ${setRu}`;
+
+    const recTag = document.getElementById('goNewRecordTag');
+    if (recTag) recTag.style.display = isNewRecord ? 'block' : 'none';
+
+    document.getElementById('gameOverOverlay')?.classList.remove('hidden');
+    onGameOver(finalScore);
+  }
+
+  document.getElementById('startGameBtn')?.addEventListener('click', startNewGame);
+  document.getElementById('pauseBtn')?.addEventListener('click', () => togglePause(false));
+  document.getElementById('openHomeBtn')?.addEventListener('click', () => {
+    if (STATE.mode === 'playing') togglePause(true);
+    else returnToStartScreen();
+  });
+  document.getElementById('resumeGameBtn')?.addEventListener('click', () => togglePause(false));
+  document.getElementById('restartFromPauseBtn')?.addEventListener('click', startNewGame);
+  document.getElementById('toStartFromPauseBtn')?.addEventListener('click', returnToStartScreen);
+  document.getElementById('playAgainBtn')?.addEventListener('click', startNewGame);
+  document.getElementById('goMenuBtn')?.addEventListener('click', returnToStartScreen);
+
+  // =========================================================================
+  // 14. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ СТРАНИЦЫ
+  // =========================================================================
+  precomputePieces();
+  loadUserSettings();
+  initDepthColors(PIT_DEPTH);
+  resetAllowedPieces();
+  resetPit(true);
+  initBackgroundScene();
+  loadStats();
+  syncSettingsUiSelectors();
+  updateHudNumbers(false);
+  updateCanvasLayout();
+
+  requestAnimationFrame(mainLoop);
+});
+</script>
+</body>
+</html>
