@@ -1,14 +1,12 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05060f">
-<meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="NEON CLOCK">
 <meta name="format-detection" content="telephone=no">
 <title>NEON CLOCK — NEON ARCADE</title>
 <link rel="stylesheet" href="common.css">
@@ -16,1316 +14,1840 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="leaderboard.js"></script>
 <script src="leaderboard-ui.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Russo+One&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
 <style>
-  :root {
-    --accent: #00f0ff;
-    --magenta: #ff00d4;
-    --violet: #a855ff;
-    --yellow: #ffe94d;
-    --green: #00ff88;
-    --danger: #ff3355;
-    --text: #e6f7ff;
-    --panel: rgba(13, 17, 40, 0.85);
-    --b: 0.92;
-    --scale: 1;
-  }
+/* =====================================================================
+   ДИЗАЙН-КОНТРАКТ (NEON ARCADE)
+   Палитра   : токены платформы — cyan #00f0ff, magenta #ff00d4,
+               purple #a855ff, yellow #ffe94d, green #00ff88, red #ff3355,
+               text #e6f7ff. Новых hex нет, кроме фона #0b0d1f/#05060f.
+   Отступы   : 4 / 8 / 12 / 16 / 24 / 32 / 48
+   Типографика: 10 / 12 / 14 / 16 / 20 / 28 / 40 + заголовок заставки 36–64
+   Радиус    : 12px (кроме круглых кнопок и точек-переключателей)
+   Границы   : 1px
+   Иерархия  : 1) время  2) дата  3) служебная строка и кнопки
+   ===================================================================== */
 
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root {
+  --bg-a: #0b0d1f;
+  --bg-b: #05060f;
 
-  html, body {
-    margin: 0 !important;
-    padding: 0 !important;
+  --cyan: #00f0ff;
+  --magenta: #ff00d4;
+  --purple: #a855ff;
+  --yellow: #ffe94d;
+  --green: #00ff88;
+  --red: #ff3355;
+
+  --text: #e6f7ff;
+  --muted: #9db3d0;
+  --panel: rgba(13, 17, 40, 0.85);
+  --line: rgba(255, 255, 255, 0.09);
+
+  --accent: #00f0ff;
+  --accent-soft: rgba(0, 240, 255, 0.14);
+  --accent-line: rgba(0, 240, 255, 0.5);
+  --accent-glow: rgba(0, 240, 255, 0.45);
+
+  --radius: 12px;
+  --sans: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
+
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  color: var(--text);
+  background: radial-gradient(ellipse at top, var(--bg-a), var(--bg-b) 75%);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+button { font-family: inherit; }
+[hidden] { display: none !important; }
+
+/* ─── Фон ─────────────────────────────────────────────────────────── */
+#bgfx {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.6s ease;
+}
+body.is-clock #bgfx { opacity: 0.45; }
+
+/* ─── ЗАСТАВКА ────────────────────────────────────────────────────── */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(24px + var(--safe-t)) calc(16px + var(--safe-r))
+           calc(24px + var(--safe-b)) calc(16px + var(--safe-l));
+  transition: opacity 0.55s ease, transform 0.55s ease, visibility 0.55s;
+}
+.splash.is-out {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(1.015);
+  pointer-events: none;
+}
+
+.splash-grid {
+  position: relative;
+  width: 100%;
+  max-width: 1080px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 392px;
+  gap: 48px;
+  align-items: center;
+}
+
+.hero { position: relative; min-width: 0; }
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  text-shadow: 0 0 12px rgba(0, 240, 255, 0.55);
+  padding: 6px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius);
+  background: rgba(0, 240, 255, 0.06);
+}
+.kicker .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: pulseDot 2.4s ease-in-out infinite;
+}
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.hero-title {
+  margin: 20px 0 0;
+  font-size: clamp(38px, 5.4vw, 66px);
+  line-height: 0.92;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hero-title .l1,
+.hero-title .l2 {
+  display: block;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-title .l1 {
+  background-image: linear-gradient(180deg, #ffffff 0%, #b7fbff 42%, #00d5e8 100%);
+  filter: drop-shadow(0 0 18px rgba(0, 240, 255, 0.45))
+          drop-shadow(0 0 48px rgba(0, 240, 255, 0.22));
+  animation: neonPress 7s ease-in-out infinite;
+}
+.hero-title .l2 {
+  background-image: linear-gradient(180deg, #ffc2f2 0%, #ff2bd6 55%, #b3008f 100%);
+  filter: drop-shadow(0 0 18px rgba(255, 0, 212, 0.42))
+          drop-shadow(0 0 48px rgba(255, 0, 212, 0.2));
+}
+@keyframes neonPress {
+  0%, 92%, 100% { opacity: 1; }
+  93% { opacity: 0.62; }
+  94% { opacity: 1; }
+  96% { opacity: 0.78; }
+  97% { opacity: 1; }
+}
+
+.tagline {
+  margin: 16px 0 0;
+  max-width: 34ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* Превью дисплея */
+.preview {
+  margin-top: 24px;
+  padding: 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius);
+  background: rgba(9, 12, 28, 0.72);
+  box-shadow: 0 24px 60px -34px #000,
+              inset 0 1px 0 rgba(255, 255, 255, 0.04),
+              0 0 40px -18px var(--accent);
+}
+.preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: rgba(230, 247, 255, 0.42);
+}
+.live { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
+.live i {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: pulseDot 1.6s ease-in-out infinite;
+}
+.preview-screen {
+  position: relative;
+  height: clamp(74px, 11vh, 104px);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, rgba(0, 18, 26, 0.92), rgba(3, 5, 12, 0.97));
+  box-shadow: inset 0 0 48px rgba(0, 0, 0, 0.92);
+}
+.preview-screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.preview-screen::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+}
+
+/* Карточка инструкции */
+.card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(22, 27, 60, 0.9), rgba(13, 17, 40, 0.94));
+  box-shadow: 0 30px 80px -36px #000,
+              inset 0 1px 0 rgba(255, 255, 255, 0.05),
+              0 0 60px -30px var(--accent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.card-title {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.steps { margin: 0; padding: 0; list-style: none; }
+.steps li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.steps li:first-child { border-top: 0; padding-top: 0; }
+.steps b {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.steps p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.step-n {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  text-shadow: 0 0 10px var(--accent-glow);
+  padding-top: 2px;
+}
+.shortcuts {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: rgba(230, 247, 255, 0.5);
+}
+.shortcuts span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.shortcuts kbd {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent);
+  padding: 2px 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: 6px;
+  background: rgba(0, 240, 255, 0.06);
+}
+
+/* Кнопки */
+.btn {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease,
+              background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.btn-primary {
+  background: linear-gradient(180deg, var(--accent-soft), rgba(0, 0, 0, 0.15));
+  border-color: var(--accent-line);
+  color: #eaffff;
+  box-shadow: 0 0 26px -10px var(--accent), inset 0 0 22px -10px var(--accent);
+  text-shadow: 0 0 12px var(--accent-glow);
+}
+.btn-primary:hover {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05), var(--accent-soft));
+  box-shadow: 0 0 36px -8px var(--accent), inset 0 0 26px -8px var(--accent);
+  transform: translateY(-1px);
+}
+.btn-primary:active { transform: translateY(1px); }
+.btn-ghost {
+  margin-top: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+.btn-ghost:hover { border-color: var(--accent-line); color: #fff; background: rgba(255, 255, 255, 0.05); }
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.chip:focus-visible,
+.swatch:focus-visible,
+.switch:focus-visible,
+.segmented button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.footnote {
+  margin: 16px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  color: rgba(230, 247, 255, 0.3);
+}
+
+/* ─── ЧАСЫ ────────────────────────────────────────────────────────── */
+.clock {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s ease, visibility 0.5s;
+}
+.clock.is-on { opacity: 1; visibility: visible; }
+#display { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(14px + var(--safe-b));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 0 16px;
+  font-family: var(--mono);
+  font-size: clamp(9px, 1.05vmin, 11px);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(230, 247, 255, 0.32);
+  transition: opacity 0.35s ease;
+}
+.foot .sep { opacity: 0.5; }
+
+/* Док-кнопки */
+.dock {
+  position: fixed;
+  top: calc(12px + var(--safe-t));
+  right: calc(12px + var(--safe-r));
+  display: flex;
+  gap: 8px;
+  z-index: 30;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+body.is-idle .dock { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+body.is-idle .foot { opacity: 0.25; }
+
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgba(13, 17, 40, 0.8);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.18s, border-color 0.18s, box-shadow 0.2s, background 0.18s;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.icon-btn svg { width: 20px; height: 20px; }
+.icon-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent-line);
+  box-shadow: 0 0 20px -6px var(--accent);
+  background: rgba(13, 17, 40, 0.95);
+}
+.icon-btn:active { transform: scale(0.96); }
+
+/* ─── ПАНЕЛЬ НАСТРОЕК ─────────────────────────────────────────────── */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  background: rgba(4, 6, 16, 0.66);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.28s ease, visibility 0.28s;
+}
+.sheet-backdrop.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
+
+.sheet {
+  position: fixed;
+  z-index: 81;
+  left: 50%;
+  top: 50%;
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(92dvh, 760px);
+  overflow-y: auto;
+  padding: 24px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(24, 29, 63, 0.98), rgba(13, 17, 40, 0.99));
+  box-shadow: 0 40px 100px -30px #000, 0 0 70px -24px var(--accent);
+  transform: translate(-50%, -46%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.26s ease, transform 0.26s ease, visibility 0.26s;
+}
+.sheet.is-open { opacity: 1; visibility: visible; transform: translate(-50%, -50%); }
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.sheet-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.sheet-head .icon-btn { width: 36px; height: 36px; }
+.sheet-head .icon-btn svg { width: 16px; height: 16px; }
+.sheet-head-actions { display: flex; gap: 8px; }
+
+.sheet-preview {
+  position: relative;
+  height: 68px;
+  margin-bottom: 8px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, rgba(0, 18, 26, 0.92), rgba(3, 5, 12, 0.97));
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9);
+  border: 1px solid var(--line);
+}
+.sheet-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.opt { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.opt:first-of-type { margin-top: 8px; }
+.opt h3 {
+  margin: 0 0 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.chip {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: border-color 0.18s, color 0.18s, background 0.18s, box-shadow 0.2s;
+}
+.chip:hover { border-color: rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.06); }
+.chip.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 20px -8px var(--accent), inset 0 0 16px -10px var(--accent);
+}
+
+.swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+.swatch {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.16s, border-color 0.16s, box-shadow 0.18s;
+}
+.swatch:hover { transform: scale(1.08); border-color: rgba(255, 255, 255, 0.5); }
+.swatch.is-active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12), 0 0 18px -2px currentColor;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(0, 0, 0, 0.2);
+}
+.segmented button {
+  min-height: 40px;
+  border: 0;
+  border-radius: calc(var(--radius) - 4px);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.18s, background 0.18s, box-shadow 0.2s;
+}
+.segmented button:hover { color: var(--text); }
+.segmented button.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 18px -10px var(--accent);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 40px;
+  font-size: 13px;
+  color: var(--text);
+}
+.switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #77839f;
+  transition: left 0.18s ease, background 0.18s ease, box-shadow 0.18s;
+}
+.switch[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); }
+.switch[aria-pressed="true"]::after {
+  left: 23px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.note {
+  margin: 12px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: rgba(230, 247, 255, 0.35);
+  text-align: center;
+}
+
+/* ─── Адаптив ─────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .splash { align-items: flex-start; padding-top: calc(16px + var(--safe-t)); }
+  .splash-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; max-width: 560px; }
+  .hero-title { font-size: clamp(34px, 10vw, 48px); }
+  .tagline { max-width: none; }
+}
+@media (max-width: 640px) {
+  .splash-grid { max-width: 100%; gap: 16px; }
+  .card { padding: 16px; }
+  .steps li { grid-template-columns: 26px minmax(0, 1fr); gap: 8px; padding: 6px 0; }
+  .steps b { font-size: 13px; margin-bottom: 2px; }
+  .steps p { font-size: 11px; line-height: 1.4; }
+  .preview { margin-top: 12px; padding: 10px; }
+  .preview-head { margin-bottom: 6px; }
+  .preview-screen { height: 52px; }
+  .tagline { font-size: 12px; margin-top: 10px; line-height: 1.45; }
+  .hero-title { margin-top: 14px; letter-spacing: 0.08em; }
+  .card-title { margin-bottom: 10px; }
+  .btn { margin-top: 12px; }
+  .shortcuts { display: none; }
+  .footnote { margin-top: 12px; }
+
+  .sheet {
+    top: auto;
+    bottom: 0;
+    left: 0;
     width: 100%;
-    height: 100%;
-    height: 100dvh;
-    overflow: hidden;
-    position: fixed;
-    inset: 0;
-    background: #05060f;
-    color: var(--text);
-    font-family: "Segoe UI", system-ui, sans-serif;
-    overscroll-behavior: none;
-    touch-action: manipulation;
+    max-height: 90dvh;
+    padding: 20px 16px calc(16px + var(--safe-b));
+    border-radius: var(--radius) var(--radius) 0 0;
+    transform: translateY(18px);
   }
+  .sheet.is-open { transform: translateY(0); }
+  .chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
-  body.nocursor, body.nocursor * { cursor: none !important; }
+@media (max-height: 500px) {
+  .foot { display: none; }
+}
 
-  .bg {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    background:
-      radial-gradient(ellipse at top, #0b0d1f, #05060f 75%);
-    pointer-events: none;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
   }
-
-  .bg .orb {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(40px);
-    opacity: 0.55;
-    animation: drift 14s ease-in-out infinite alternate;
-  }
-
-  .bg .orb.a {
-    width: 42vw;
-    height: 42vw;
-    left: -8vw;
-    bottom: -10vw;
-    background: color-mix(in srgb, var(--magenta) 45%, transparent);
-    background: rgba(255, 0, 212, 0.22);
-  }
-
-  .bg .orb.b {
-    width: 36vw;
-    height: 36vw;
-    right: -6vw;
-    top: -8vw;
-    background: color-mix(in srgb, var(--accent) 50%, transparent);
-    animation-delay: -4s;
-  }
-
-  .bg .grid {
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0, 240, 255, 0.05) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
-    opacity: 0.45;
-  }
-
-  @keyframes drift {
-    from { transform: translate3d(0, 0, 0) scale(1); }
-    to { transform: translate3d(4%, -6%, 0) scale(1.08); }
-  }
-
-  #app {
-    position: relative;
-    z-index: 1;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    padding:
-      calc(10px + env(safe-area-inset-top))
-      calc(14px + env(safe-area-inset-right))
-      calc(10px + env(safe-area-inset-bottom))
-      calc(14px + env(safe-area-inset-left));
-    gap: 10px;
-  }
-
-  .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    min-height: 36px;
-    letter-spacing: 0.22em;
-    font-size: 11px;
-    text-transform: uppercase;
-    color: rgba(230, 247, 255, 0.72);
-  }
-
-  .brand-mark {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-shadow: 0 0 8px var(--accent);
-  }
-
-  .brand-mark i {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 12px var(--accent);
-    display: block;
-  }
-
-  .top-actions { display: flex; gap: 8px; letter-spacing: 0; }
-
-  .stage {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    place-items: center;
-  }
-
-  .bezel {
-    width: min(1100px, 100%);
-    padding: clamp(16px, 3vw, 36px) clamp(14px, 3vw, 40px) clamp(12px, 2vw, 22px);
-    border-radius: 28px;
-    background: rgba(8, 10, 22, 0.9);
-    position: relative;
-    box-shadow:
-      0 0 28px rgba(0, 240, 255, 0.22),
-      0 24px 60px rgba(0, 0, 0, 0.45),
-      inset 0 0 40px rgba(0, 0, 0, 0.45);
-    box-shadow:
-      0 0 28px color-mix(in srgb, var(--accent) 32%, transparent),
-      0 24px 60px rgba(0, 0, 0, 0.45),
-      inset 0 0 40px rgba(0, 0, 0, 0.45);
-  }
-
-  .bezel::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(135deg, var(--accent), var(--magenta) 55%, var(--violet));
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-  }
-
-  .bezel-head, .model {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 10px;
-    letter-spacing: 0.28em;
-    text-transform: uppercase;
-    color: rgba(230, 247, 255, 0.55);
-  }
-
-  .bezel-head strong {
-    color: var(--accent);
-    font-weight: 650;
-    text-shadow: 0 0 8px var(--accent);
-  }
-
-  .face {
-    transform: scale(var(--scale));
-    transform-origin: center center;
-    margin: clamp(8px, 2vh, 18px) 0 6px;
-  }
-
-  .face.mirror { transform: scale(calc(var(--scale) * -1), var(--scale)); }
-
-  .digits {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: clamp(4px, 0.8vw, 12px);
-    width: 100%;
-  }
-
-  .digits .glyph {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: 150px;
-    background: rgba(0, 0, 0, 0.42);
-    border-radius: 12px;
-    padding: 4px 3px 2px;
-    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.72);
-  }
-
-  .digits .glyph svg { width: 100%; height: auto; display: block; }
-
-  .seg { fill: var(--accent); opacity: calc(0.08 * var(--b)); }
-  .seg.on {
-    opacity: calc(0.35 + var(--b) * 0.65);
-    filter:
-      drop-shadow(0 0 calc(3px * var(--b)) #fff)
-      drop-shadow(0 0 calc(8px * var(--b)) var(--accent));
-  }
-
-  .dot { fill: var(--accent); opacity: calc(0.07 * var(--b)); }
-  .dot.on {
-    opacity: calc(0.4 + var(--b) * 0.6);
-    filter: drop-shadow(0 0 calc(4px * var(--b)) var(--accent));
-  }
-
-  .colon {
-    width: clamp(10px, 2.4vw, 28px);
-    height: 68%;
-    align-self: center;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 22%;
-    flex: 0 0 auto;
-  }
-
-  .colon i {
-    display: block;
-    width: 100%;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 12px var(--accent), 0 0 2px #fff;
-    opacity: var(--b);
-  }
-
-  .colon.blink i { animation: colon-blink 1s steps(1, end) infinite; }
-
-  .tube {
-    text-align: center;
-    white-space: pre;
-    font-weight: 800;
-    line-height: 0.95;
-    letter-spacing: 0.04em;
-    color: var(--accent);
-    font-size: clamp(48px, 12vw, 168px);
-    text-shadow:
-      0 0 2px #fff,
-      0 0 calc(10px * var(--b)) var(--accent),
-      0 0 calc(28px * var(--b)) var(--accent);
-    opacity: calc(0.55 + var(--b) * 0.45);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .tube.outline {
-    color: transparent;
-    -webkit-text-stroke: clamp(1px, 0.28vw, 3px) var(--accent);
-    text-shadow: 0 0 calc(18px * var(--b)) var(--accent);
-  }
-
-  .colon-char.blink { animation: colon-blink 1s steps(1, end) infinite; }
-
-  @keyframes colon-blink {
-    0%, 49% { opacity: 1; }
-    50%, 100% { opacity: 0.12; }
-  }
-
-  .date-line {
-    text-align: center;
-    margin-top: 8px;
-    letter-spacing: 0.18em;
-    font-size: clamp(11px, 2.1vw, 16px);
-    text-transform: uppercase;
-    color: rgba(230, 247, 255, 0.82);
-    text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
-    min-height: 1.3em;
-  }
-
-  .secbar {
-    margin-top: 12px;
-    height: 3px;
-    border-radius: 99px;
-    background: rgba(230, 247, 255, 0.08);
-    overflow: hidden;
-  }
-
-  .secbar span {
-    display: block;
-    height: 100%;
-    width: 0;
-    background: linear-gradient(90deg, var(--accent), var(--magenta));
-    box-shadow: 0 0 10px var(--accent);
-  }
-
-  .model { margin-top: 10px; }
-
-  .panel {
-    flex: 0 0 auto;
-    max-height: min(42dvh, 340px);
-    overflow: auto;
-    background: var(--panel);
-    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-    border-radius: 18px;
-    padding: 12px;
-    box-shadow: 0 0 18px rgba(0, 240, 255, 0.16), inset 0 0 24px rgba(168, 85, 255, 0.06);
-    backdrop-filter: blur(14px);
-  }
-
-  .panel h2 {
-    margin: 0 0 8px;
-    font-size: 11px;
-    letter-spacing: 0.24em;
-    font-weight: 650;
-    color: var(--accent);
-    text-shadow: 0 0 8px var(--accent);
-  }
-
-  .controls {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
-    gap: 10px 12px;
-    align-items: end;
-  }
-
-  label.field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: rgba(230, 247, 255, 0.68);
-  }
-
-  select, input[type="range"] { width: 100%; }
-
-  select {
-    appearance: none;
-    background: rgba(5, 8, 20, 0.85) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='%2300f0ff' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E") right 10px center no-repeat;
-    color: var(--text);
-    border: 1px solid rgba(0, 240, 255, 0.35);
-    border-radius: 10px;
-    padding: 8px 28px 8px 10px;
-    font: inherit;
-    letter-spacing: 0;
-    text-transform: none;
-  }
-
-  .swatches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    grid-column: 1 / -1;
-    align-items: center;
-  }
-
-  .swatch {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    border: 2px solid transparent;
-    background: var(--c);
-    box-shadow: 0 0 10px var(--c);
-    padding: 0;
-    cursor: pointer;
-  }
-
-  .swatch.active { border-color: #fff; transform: scale(1.08); }
-
-  input[type="color"] {
-    width: 42px;
-    height: 30px;
-    border: 1px solid rgba(230, 247, 255, 0.35);
-    background: transparent;
-    border-radius: 8px;
-    padding: 0;
-  }
-
-  .checks {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 14px;
-  }
-
-  .checks label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--text);
-    cursor: pointer;
-  }
-
-  .actions {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  button, .btn {
-    font: inherit;
-    color: var(--text);
-    cursor: pointer;
-    border-radius: 12px;
-    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-    background: rgba(8, 12, 28, 0.75);
-    box-shadow: 0 0 12px rgba(0, 240, 255, 0.15);
-    padding: 8px 12px;
-    letter-spacing: 0.04em;
-  }
-
-  button:hover, .btn:hover { box-shadow: 0 0 16px var(--accent); }
-
-  button.primary, .start-btn {
-    background: linear-gradient(90deg, rgba(0, 240, 255, 0.2), rgba(255, 0, 212, 0.2));
-    border-color: var(--accent);
-    text-shadow: 0 0 8px var(--accent);
-    font-weight: 700;
-  }
-
-  .hint {
-    margin: 8px 0 0;
-    font-size: 12px;
-    color: rgba(230, 247, 255, 0.62);
-    line-height: 1.4;
-  }
-
-  .fab {
-    position: fixed;
-    right: calc(14px + env(safe-area-inset-right));
-    bottom: calc(14px + env(safe-area-inset-bottom));
-    z-index: 6;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    font-size: 20px;
-    display: grid;
-    place-items: center;
-    padding: 0;
-  }
-
-  body.panel-open .fab { display: none; }
-  body.chrome-off .topbar,
-  body.chrome-off .panel,
-  body.chrome-off .fab { display: none !important; }
-
-  .tap-hint {
-    position: fixed;
-    left: 50%;
-    bottom: calc(18px + env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-    z-index: 7;
-    font-size: 12px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: rgba(230, 247, 255, 0.7);
-    text-shadow: 0 0 8px var(--accent);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.4s ease;
-  }
-
-  body.chrome-off.show-hint .tap-hint { opacity: 1; }
-
-  #splash {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));
-    background: radial-gradient(ellipse at top, #0b0d1f, #05060f 75%);
-    overflow: auto;
-  }
-
-  #splash.leave {
-    animation: splash-out 0.55s ease forwards;
-    pointer-events: none;
-  }
-
-  @keyframes splash-out {
-    to { opacity: 0; visibility: hidden; }
-  }
-
-  .splash-card {
-    width: min(640px, 100%);
-    text-align: center;
-    position: relative;
-  }
-
-  .kicker {
-    letter-spacing: 0.42em;
-    font-size: 12px;
-    color: var(--magenta);
-    text-shadow: 0 0 8px var(--magenta);
-    margin-bottom: 8px;
-  }
-
-  .splash-title {
-    margin: 0;
-    font-family: Orbitron, "Segoe UI", sans-serif;
-    font-size: clamp(36px, 8vw, 68px);
-    letter-spacing: 0.08em;
-    line-height: 1;
-    background: linear-gradient(90deg, var(--accent), #fff 40%, var(--magenta));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 0 12px rgba(0, 240, 255, 0.65));
-    animation: title-pulse 2.8s ease-in-out infinite;
-  }
-
-  @keyframes title-pulse {
-    0%, 100% { filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.45)); }
-    50% { filter: drop-shadow(0 0 18px rgba(255, 0, 212, 0.75)); }
-  }
-
-  .splash-sub {
-    margin: 8px 0 16px;
-    color: rgba(230, 247, 255, 0.78);
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    font-size: 12px;
-  }
-
-  .preview {
-    max-width: 420px;
-    margin: 0 auto 16px;
-    pointer-events: none;
-  }
-
-  .preview .glyph { max-width: 72px; }
-
-  .steps {
-    display: grid;
-    gap: 8px;
-    text-align: left;
-    margin: 0 0 16px;
-  }
-
-  .steps div {
-    background: rgba(13, 17, 40, 0.85);
-    border: 1px solid rgba(0, 240, 255, 0.28);
-    border-radius: 14px;
-    padding: 10px 12px;
-    box-shadow: 0 0 12px rgba(0, 240, 255, 0.08);
-    font-size: 14px;
-    line-height: 1.35;
-  }
-
-  .steps b { color: var(--accent); text-shadow: 0 0 8px var(--accent); }
-
-  .splash-options {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 10px 16px;
-    margin-bottom: 14px;
-    font-size: 14px;
-  }
-
-  .start-btn {
-    min-width: min(100%, 280px);
-    padding: 14px 22px;
-    font-size: 16px;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    border-radius: 14px;
-  }
-
-  .fine {
-    margin-top: 12px;
-    font-size: 12px;
-    color: rgba(230, 247, 255, 0.55);
-    line-height: 1.4;
-  }
-
-  .scan {
-    pointer-events: none;
-    position: fixed;
-    inset: 0;
-    z-index: 4;
-    background: repeating-linear-gradient(
-      to bottom,
-      transparent 0 3px,
-      rgba(0, 0, 0, 0.13) 3px 4px
-    );
-    opacity: 0.22;
-    mix-blend-mode: multiply;
-  }
-
-  @media (max-height: 760px) {
-    .panel { max-height: 34dvh; }
-    .bezel { padding: 12px 12px 10px; }
-  }
-
-  @media (max-width: 640px) {
-    .topbar { letter-spacing: 0.12em; font-size: 10px; }
-    .bezel { border-radius: 20px; }
-    .date-line { letter-spacing: 0.08em; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .orb, .splash-title { animation: none !important; }
-  }
+}
 </style>
 </head>
 <body>
-<div class="bg" aria-hidden="true">
-  <div class="grid"></div>
-  <div class="orb a"></div>
-  <div class="orb b"></div>
-</div>
-<div class="scan" aria-hidden="true"></div>
 
-<div id="app">
-  <header class="topbar">
-    <div class="brand-mark"><i></i> NEON ARCADE</div>
-    <div class="top-actions">
-      <span id="nightBadge" hidden>ночь</span>
-      <button type="button" id="btnFsTop" title="Полный экран (F)">Экран</button>
-      <button type="button" id="btnHideTop" title="Скрыть интерфейс (H)">Часы</button>
-    </div>
-  </header>
+<canvas id="bgfx" aria-hidden="true"></canvas>
 
-  <main class="stage">
-    <section class="bezel" id="bezel" aria-label="Текущее время">
-      <div class="bezel-head"><strong>NEON CLOCK</strong><span id="modeLabel">7-SEG</span></div>
-      <div class="face" id="face">
-        <div id="display" class="digits" aria-hidden="true"></div>
-        <div class="date-line" id="dateLine"></div>
-      </div>
-      <div class="secbar" id="secbar"><span id="secfill"></span></div>
-      <div class="model"><span>NA-CLK · DESK</span><span id="ampm"></span></div>
-    </section>
-  </main>
+<!-- ═════════════════════════ ЗАСТАВКА ═════════════════════════ -->
+<section class="splash" id="splash" aria-label="Заставка NEON CLOCK">
+  <div class="splash-grid">
+    <div class="hero">
+      <div class="kicker"><span class="dot"></span>NEON ARCADE · ЧАСЫ</div>
+      <h1 class="hero-title">
+        <span class="l1">NEON</span>
+        <span class="l2">CLOCK</span>
+      </h1>
+      <p class="tagline">Классический светодиодный семисегментный дисплей для стола, кухни или монитора. Шесть шрифтов, семь палитр, 12 и 24 часа.</p>
 
-  <section class="panel" id="panel" aria-label="Настройки часов">
-    <h2>Настройки</h2>
-    <div class="controls">
-      <label class="field">Стиль
-        <select id="styleSelect"></select>
-      </label>
-      <label class="field">Яркость <span id="brightVal"></span>
-        <input id="bright" type="range" min="20" max="100" value="92">
-      </label>
-      <label class="field">Масштаб <span id="scaleVal"></span>
-        <input id="scale" type="range" min="70" max="140" value="100">
-      </label>
-      <div class="swatches" id="swatches"></div>
-      <label class="field" style="flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0">
-        Свой цвет <input id="customColor" type="color" value="#00f0ff">
-      </label>
-      <div class="checks">
-        <label><input type="checkbox" id="opt24" checked> 24 часа</label>
-        <label><input type="checkbox" id="optSeconds" checked> Секунды</label>
-        <label><input type="checkbox" id="optDate" checked> Дата</label>
-        <label><input type="checkbox" id="optBlink" checked> Мигание</label>
-        <label><input type="checkbox" id="optPad" checked> Ведущий ноль</label>
-        <label><input type="checkbox" id="optMirror"> Зеркало</label>
-        <label><input type="checkbox" id="optNight"> Ночное затемнение</label>
-      </div>
-      <div class="actions">
-        <button type="button" class="primary" id="btnFs">Полный экран</button>
-        <button type="button" id="btnWake">Не гасить экран</button>
-        <button type="button" id="btnHide">Скрыть панель</button>
-        <button type="button" id="btnReset">Сброс</button>
+      <div class="preview">
+        <div class="preview-head">
+          <span>LED 7-SEG · ПРЕДПРОСМОТР</span>
+          <span class="live"><i></i>LIVE</span>
+        </div>
+        <div class="preview-screen"><canvas id="previewCanvas" aria-hidden="true"></canvas></div>
       </div>
     </div>
-    <p class="hint" id="wakeHint" hidden>Браузер не даёт удерживать экран включённым. Отключите автоблокировку в системе или добавьте страницу на экран «Домой».</p>
-  </section>
-</div>
 
-<button type="button" class="fab" id="fab" title="Настройки">⚙</button>
-<div class="tap-hint" id="tapHint">Коснитесь, чтобы показать меню</div>
-
-<div id="splash">
-  <div class="splash-card">
-    <div class="kicker">NEON ARCADE</div>
-    <h1 class="splash-title">CLOCK</h1>
-    <p class="splash-sub">Настольные часы</p>
-    <div id="splashClock" class="digits preview" aria-hidden="true"></div>
-    <div class="steps">
-      <div><b>1.</b> Классический семисегментный LED уже выбран. Смените стиль, цвет, яркость и масштаб под комнату.</div>
-      <div><b>2.</b> «Полный экран» и «Не гасить экран» превращают телефон, планшет или монитор в настольные часы.</div>
-      <div><b>3.</b> Двойное касание циферблата или клавиша H прячет меню. Одно касание возвращает его. Зеркало — для отражения в стекле.</div>
-    </div>
-    <div class="splash-options">
-      <label><input type="checkbox" id="splashFs"> Сразу на весь экран</label>
-      <label><input type="checkbox" id="splashWake"> Не гасить экран</label>
-    </div>
-    <button type="button" class="start-btn" id="startBtn">Запустить</button>
-    <p class="fine">На смартфоне панель браузера мешает меньше в полном экране. На iPhone добавьте страницу на экран «Домой» — так строка поиска скрывается полностью.</p>
+    <aside class="card">
+      <h2 class="card-title">Как пользоваться</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-n">01</span>
+          <div>
+            <b>Запустите часы</b>
+            <p>Кнопка развернёт дисплей на весь экран и спрячет панели браузера.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">02</span>
+          <div>
+            <b>Подберите стиль</b>
+            <p>Шрифт, цвет и формат времени — в панели настроек, кнопка вверху справа.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">03</span>
+          <div>
+            <b>Уберите лишнее</b>
+            <p>Кнопки исчезнут сами через 4 секунды. Коснитесь экрана — вернутся.</p>
+          </div>
+        </li>
+      </ol>
+      <div class="shortcuts">
+        <span><kbd>F</kbd> полный экран</span>
+        <span><kbd>S</kbd> настройки</span>
+        <span><kbd>Esc</kbd> заставка</span>
+      </div>
+      <button class="btn btn-primary" id="startBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        Запустить часы
+      </button>
+      <button class="btn btn-ghost" id="splashSettingsBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+        Настроить
+      </button>
+      <p class="footnote">Экран не гаснет, пока часы открыты</p>
+    </aside>
   </div>
+</section>
+
+<!-- ═════════════════════════ ЧАСЫ ═════════════════════════ -->
+<main class="clock" id="clockView" aria-hidden="true">
+  <canvas id="display" role="img" aria-label="Циферблат"></canvas>
+  <span class="sr-only" id="srTime"></span>
+  <div class="foot" id="footLine">
+      <span id="modeLabel">СЕГМЕНТЫ</span>
+      <span class="sep">·</span>
+      <span id="fmtLabel">24 Ч</span>
+      <span class="sep">·</span>
+      <span>NEON ARCADE</span>
+  </div>
+</main>
+
+<div class="dock" id="dock" hidden>
+  <button class="icon-btn" id="btnSettings" type="button" aria-label="Настройки" title="Настройки (S)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+  </button>
+  <button class="icon-btn" id="btnFull" type="button" aria-label="Полный экран" title="Полный экран (F)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  </button>
+  <button class="icon-btn" id="btnIntro" type="button" aria-label="К заставке" title="К заставке (Esc)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg>
+  </button>
+</div>
+
+<!-- ═════════════════════════ НАСТРОЙКИ ═════════════════════════ -->
+<div class="sheet-backdrop" id="sheetBackdrop"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true">
+  <div class="sheet-head">
+    <h2 id="sheetTitle">Настройки дисплея</h2>
+    <div class="sheet-head-actions">
+      <button class="icon-btn" id="btnFs2" type="button" aria-label="Полный экран" title="Полный экран">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+      <button class="icon-btn" id="sheetClose" type="button" aria-label="Закрыть настройки">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="sheet-preview"><canvas id="sheetPreview" aria-hidden="true"></canvas></div>
+
+  <div class="opt">
+    <h3>Шрифт</h3>
+    <div class="chips" id="fontChips"></div>
+  </div>
+
+  <div class="opt">
+    <h3>Цвет</h3>
+    <div class="swatches" id="colorSwatches"></div>
+  </div>
+
+  <div class="opt">
+    <h3>Формат времени</h3>
+    <div class="segmented" id="formatCtrl">
+      <button type="button" data-h24="1">24 часа</button>
+      <button type="button" data-h24="0">12 часов</button>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h3>Показывать</h3>
+    <div class="row"><span>Секунды</span><button class="switch" id="swSeconds" type="button" aria-pressed="true" aria-label="Показывать секунды"></button></div>
+    <div class="row"><span>Дату</span><button class="switch" id="swDate" type="button" aria-pressed="true" aria-label="Показывать дату"></button></div>
+    <div class="row"><span>Защита от выгорания</span><button class="switch" id="swBurn" type="button" aria-pressed="true" aria-label="Защита от выгорания"></button></div>
+  </div>
+
+  <p class="note" id="wakeNote">Экран не гаснет, пока часы открыты</p>
 </div>
 
 <script>
 (function () {
-  const STYLES = [
-    { id: "seg", name: "Семисегментный LED", short: "7-SEG" },
-    { id: "matrix", name: "Точечная матрица", short: "MATRIX" },
-    { id: "orbitron", name: "Неон Orbitron", short: "NEON", family: '"Orbitron", sans-serif' },
-    { id: "russo", name: "Техно", short: "TECH", family: '"Russo One", sans-serif' },
-    { id: "mono", name: "Монохром", short: "MONO", family: '"Share Tech Mono", ui-monospace, monospace' },
-    { id: "outline", name: "Контур", short: "LINE", family: '"Segoe UI", system-ui, sans-serif' }
-  ];
+  'use strict';
 
-  const COLORS = [
-    ["Циан", "#00f0ff"],
-    ["Бирюза", "#26d9f2"],
-    ["Маджента", "#ff00d4"],
-    ["Розовый", "#ff2bd6"],
-    ["Фиолет", "#a855ff"],
-    ["Сирень", "#b45cff"],
-    ["Жёлтый", "#ffe94d"],
-    ["Золото", "#ffd23f"],
-    ["Зелёный", "#00ff88"],
-    ["Мята", "#4dee8a"],
-    ["Красный", "#ff3355"],
-    ["Янтарь", "#ffb000"],
-    ["Белый", "#e6f7ff"]
-  ];
+  /* ═══════════════════════════════════════════════════════════════
+     1. ДАННЫЕ: палитры, шрифты, настройки
+     ═══════════════════════════════════════════════════════════════ */
 
-  const WD = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+  var STORE_KEY = 'neon_clock_v1';
 
-  const SEG_PATH = {
-    a: "M28,14 H92 L80,28 H40 Z",
-    b: "M96,20 L108,32 V90 L96,102 L84,90 V32 Z",
-    c: "M96,114 L108,126 V184 L96,196 L84,184 V126 Z",
-    d: "M28,200 H92 L80,186 H40 Z",
-    e: "M24,114 L36,126 V184 L24,196 L12,184 V126 Z",
-    f: "M24,20 L36,32 V90 L24,102 L12,90 V32 Z",
-    g: "M34,108 L46,96 H74 L86,108 L74,120 H46 Z"
+  var THEMES = {
+    ice:     { name: 'ЛЁД',     main: '#00f0ff', sec: '#54f4ff' },
+    magenta: { name: 'МАГЕНТА', main: '#ff00d4', sec: '#ff6de2' },
+    violet:  { name: 'ФИОЛЕТ',  main: '#a855ff', sec: '#c690ff' },
+    acid:    { name: 'КИСЛОТА', main: '#00ff88', sec: '#72ffb6' },
+    amber:   { name: 'ЯНТАРЬ',  main: '#ffe94d', sec: '#fff29c' },
+    crimson: { name: 'АЛЫЙ',    main: '#ff3355', sec: '#ff7d90' },
+    tri:     { name: 'ТРИАДА',  main: '#00f0ff', sec: '#a855ff',
+               parts: { h: '#00f0ff', m: '#ff00d4', s: '#a855ff' } }
   };
 
-  const SEG_ON = {
-    "0": "abcdef",
-    "1": "bc",
-    "2": "abdeg",
-    "3": "abcdg",
-    "4": "bcfg",
-    "5": "acdfg",
-    "6": "acdefg",
-    "7": "abc",
-    "8": "abcdefg",
-    "9": "abcdfg",
-    " ": ""
+  var FONTS = {
+    seg7:   { name: 'СЕГМЕНТЫ', kind: 'seg' },
+    seg7sl: { name: 'НАКЛОН',   kind: 'seg', skew: -0.13 },
+    dots:   { name: 'ТОЧКИ',    kind: 'dots' },
+    neon:   { name: 'НЕОН',     kind: 'text',
+              font: '900 %dpx "Segoe UI", Roboto, system-ui, sans-serif', track: 0.04 },
+    mono:   { name: 'МОНО',     kind: 'text',
+              font: '700 %dpx ui-monospace, "Cascadia Mono", Consolas, monospace', track: 0 },
+    thin:   { name: 'ТОНКИЙ',   kind: 'text',
+              font: '200 %dpx "Segoe UI", "Helvetica Neue", Arial, sans-serif', track: 0.12 }
   };
 
-  const MATRIX = {
-    "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-    "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-    "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-    "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-    "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-    "5": ["11111", "10000", "10000", "11110", "00001", "00001", "11110"],
-    "6": ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
-    "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-    "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-    "9": ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
-    " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"]
-  };
+  var DEFAULTS = { font: 'seg7', color: 'ice', h24: true, seconds: true, date: true, burnIn: true };
 
-  const defaults = {
-    style: "seg",
-    color: "#00f0ff",
-    h24: true,
-    seconds: true,
-    date: true,
-    blink: true,
-    pad: true,
-    mirror: false,
-    night: false,
-    brightness: 0.92,
-    scale: 1,
-    wake: false,
-    fsAuto: false,
-    panelOpen: true
-  };
+  var DAYS = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+  var MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+                'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 
-  const settings = Object.assign({}, defaults);
-  let currentKey = "";
-  let glyphs = [];
-  let wakeLock = null;
-  let chromeHidden = false;
-  let started = false;
-  let lastStamp = -1;
-  let hintTimer = 0;
-  let cursorTimer = 0;
+  /* ═══════════════════════════════════════════════════════════════
+     2. СОСТОЯНИЕ
+     ═══════════════════════════════════════════════════════════════ */
 
-  const display = document.getElementById("display");
-  const dateLine = document.getElementById("dateLine");
-  const face = document.getElementById("face");
-  const bezel = document.getElementById("bezel");
-  const secbar = document.getElementById("secbar");
-  const secfill = document.getElementById("secfill");
-  const modeLabel = document.getElementById("modeLabel");
-  const ampm = document.getElementById("ampm");
-  const nightBadge = document.getElementById("nightBadge");
-  const splash = document.getElementById("splash");
-
-  function isGraphic() {
-    return settings.style === "seg" || settings.style === "matrix";
+  function loadState() {
+    var out = {};
+    for (var k in DEFAULTS) out[k] = DEFAULTS[k];
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return out;
+      var s = JSON.parse(raw);
+      if (s && FONTS[s.font]) out.font = s.font;
+      if (s && THEMES[s.color]) out.color = s.color;
+      if (s) {
+        out.h24 = s.h24 !== false;
+        out.seconds = s.seconds !== false;
+        out.date = s.date !== false;
+        out.burnIn = s.burnIn !== false;
+      }
+    } catch (e) { /* только значения по умолчанию */ }
+    return out;
   }
 
-  function styleMeta() {
-    return STYLES.find(function (s) { return s.id === settings.style; }) || STYLES[0];
+  var state = loadState();
+
+  function persist() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
   }
 
-  function pad2(n) {
-    return String(n).padStart(2, "0");
+  /* ═══════════════════════════════════════════════════════════════
+     3. УТИЛИТЫ
+     ═══════════════════════════════════════════════════════════════ */
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function hexToRgb(hex) {
+    var h = hex.replace('#', '');
+    return [parseInt(h.substring(0, 2), 16), parseInt(h.substring(2, 4), 16), parseInt(h.substring(4, 6), 16)];
+  }
+  function rgba(hex, a) {
+    var c = hexToRgb(hex);
+    return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
   }
 
-  function formatTime(now) {
-    let h = now.getHours();
-    if (!settings.h24) {
-      h = h % 12;
-      if (h === 0) h = 12;
+  function cssVar(name, value) {
+    document.documentElement.style.setProperty(name, value);
+  }
+
+  function applyThemeVars() {
+    var th = THEMES[state.color] || THEMES.ice;
+    var c = th.main;
+    cssVar('--accent', c);
+    cssVar('--accent-soft', rgba(c, 0.14));
+    cssVar('--accent-line', rgba(c, 0.5));
+    cssVar('--accent-glow', rgba(c, 0.45));
+  }
+
+  function colorFor(theme, part) {
+    if (theme.parts) return theme.parts[part];
+    return part === 's' ? theme.sec : theme.main;
+  }
+
+  function formatDate(d) {
+    return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  /* Отладочный фиксатор времени: clock.html?t=12:34:56 — удобно для скриншотов */
+  var TIME_OVERRIDE = (function () {
+    var m = /[?&]t=(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(window.location.search);
+    if (!m) return null;
+    return { h: parseInt(m[1], 10), m: parseInt(m[2], 10), s: parseInt(m[3] || '0', 10) };
+  })();
+
+  function readTime(d) {
+    if (TIME_OVERRIDE) {
+      return { hh: TIME_OVERRIDE.h, mm: TIME_OVERRIDE.m, ss: TIME_OVERRIDE.s, pm: TIME_OVERRIDE.h >= 12 };
     }
-    const hh = settings.pad ? pad2(h) : String(h).padStart(2, " ");
-    const mm = pad2(now.getMinutes());
-    const ss = pad2(now.getSeconds());
-    return settings.seconds ? hh + ":" + mm + ":" + ss : hh + ":" + mm;
+    var h = d.getHours();
+    var hh = state.h24 ? h : (h % 12 || 12);
+    return { hh: hh, mm: d.getMinutes(), ss: d.getSeconds(), pm: h >= 12 };
   }
 
-  function formatDate(now) {
-    return WD[now.getDay()] + "  ·  " + pad2(now.getDate()) + "." + pad2(now.getMonth() + 1) + "." + now.getFullYear();
+  /* ═══════════════════════════════════════════════════════════════
+     4. СЕМИСЕГМЕНТНЫЙ РЕНДЕР
+     ═══════════════════════════════════════════════════════════════ */
+
+  /* Порядок сегментов: a, b, c, d, e, f, g */
+  var SEGMENTS = {
+    '0': [1, 1, 1, 1, 1, 1, 0],
+    '1': [0, 1, 1, 0, 0, 0, 0],
+    '2': [1, 1, 0, 1, 1, 0, 1],
+    '3': [1, 1, 1, 1, 0, 0, 1],
+    '4': [0, 1, 1, 0, 0, 1, 1],
+    '5': [1, 0, 1, 1, 0, 1, 1],
+    '6': [1, 0, 1, 1, 1, 1, 1],
+    '7': [1, 1, 1, 0, 0, 0, 0],
+    '8': [1, 1, 1, 1, 1, 1, 1],
+    '9': [1, 1, 1, 1, 0, 1, 1]
+  };
+
+  var DOT_GLYPHS = {
+    '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+    '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+    '2': ['01110', '10001', '00001', '00110', '01000', '10000', '11111'],
+    '3': ['11111', '00010', '00100', '00010', '00001', '10001', '01110'],
+    '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+    '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+    '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+    '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+    '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+    '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+    'A': ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+    'P': ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+    'M': ['10001', '11011', '10101', '10101', '10001', '10001', '10001']
+  };
+
+  /* Геометрия разряда: 7 сегментов-шестиугольников внутри рамки */
+  function digitGeom(x, y, w, h) {
+    var t = Math.min(w * 0.2, h * 0.095);
+    var gap = t * 0.05;                       /* диагональный зазор на стыках */
+    var hx = x + w / 2;
+    var midY = y + h / 2;
+    var hLen = Math.max(t * 0.6, w - t - gap * 2);
+    var vLen = Math.max(t * 0.6, h / 2 - t - gap * 2);
+    var left = x + t / 2;
+    var right = x + w - t / 2;
+    var top = y + t / 2;
+    var bottom = y + h - t / 2;
+    var q1 = y + h * 0.25;
+    var q3 = y + h * 0.75;
+    return {
+      t: t,
+      seg: [
+        { cx: hx,    cy: top,    len: hLen, hz: true  },  // a
+        { cx: right, cy: q1,     len: vLen, hz: false },  // b
+        { cx: right, cy: q3,     len: vLen, hz: false },  // c
+        { cx: hx,    cy: bottom, len: hLen, hz: true  },  // d
+        { cx: left,  cy: q3,     len: vLen, hz: false },  // e
+        { cx: left,  cy: q1,     len: vLen, hz: false },  // f
+        { cx: hx,    cy: midY,   len: hLen, hz: true  }   // g
+      ]
+    };
   }
 
-  function isNightHour(now) {
-    const h = now.getHours();
-    return h >= 23 || h < 7;
+  function barPath(ctx, cx, cy, len, t, horiz) {
+    var hh = t / 2;
+    var e = Math.min(len / 2, t * 0.55);
+    ctx.beginPath();
+    if (horiz) {
+      ctx.moveTo(cx - len / 2, cy);
+      ctx.lineTo(cx - len / 2 + e, cy - hh);
+      ctx.lineTo(cx + len / 2 - e, cy - hh);
+      ctx.lineTo(cx + len / 2, cy);
+      ctx.lineTo(cx + len / 2 - e, cy + hh);
+      ctx.lineTo(cx - len / 2 + e, cy + hh);
+    } else {
+      ctx.moveTo(cx, cy - len / 2);
+      ctx.lineTo(cx + hh, cy - len / 2 + e);
+      ctx.lineTo(cx + hh, cy + len / 2 - e);
+      ctx.lineTo(cx, cy + len / 2);
+      ctx.lineTo(cx - hh, cy + len / 2 - e);
+      ctx.lineTo(cx - hh, cy - len / 2 + e);
+    }
+    ctx.closePath();
   }
 
-  function effectiveBrightness(now) {
-    if (settings.night && isNightHour(now)) return Math.min(settings.brightness, 0.34);
-    return settings.brightness;
+  function drawSegDigit(ctx, ch, x, y, w, h, color, skew) {
+    var map = SEGMENTS[ch];
+    if (!map) return;
+    var g = digitGeom(x, y, w, h);
+    var t = g.t;
+    var i;
+
+    ctx.save();
+    if (skew) {
+      var ccx = x + w / 2, ccy = y + h / 2;
+      ctx.translate(ccx, ccy);
+      ctx.transform(1, 0, skew, 1, 0, 0);
+      ctx.translate(-ccx, -ccy);
+    }
+
+    /* Погасшие сегменты — «призраки» индикатора */
+    ctx.globalAlpha = 0.03;
+    ctx.fillStyle = color;
+    for (i = 0; i < 7; i++) {
+      barPath(ctx, g.seg[i].cx, g.seg[i].cy, g.seg[i].len, t, g.seg[i].hz);
+      ctx.fill();
+    }
+
+    /* Мягкое неоновое свечение */
+    ctx.globalAlpha = 0.4;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = t * 1.8;
+    for (i = 0; i < 7; i++) {
+      if (!map[i]) continue;
+      barPath(ctx, g.seg[i].cx, g.seg[i].cy, g.seg[i].len, t, g.seg[i].hz);
+      ctx.fill();
+    }
+
+    /* Чёткое тело сегмента */
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = t * 0.55;
+    for (i = 0; i < 7; i++) {
+      if (!map[i]) continue;
+      barPath(ctx, g.seg[i].cx, g.seg[i].cy, g.seg[i].len, t, g.seg[i].hz);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
-  function segSVG(ch) {
-    const on = SEG_ON[ch] || "";
-    const paths = Object.keys(SEG_PATH).map(function (key) {
-      const cls = on.indexOf(key) >= 0 ? "seg on" : "seg";
-      return '<path d="' + SEG_PATH[key] + '" class="' + cls + '"/>';
-    }).join("");
-    return '<svg viewBox="0 0 120 208" aria-hidden="true">' + paths + "</svg>";
-  }
-
-  function matrixSVG(ch) {
-    const rows = MATRIX[ch] || MATRIX[" "];
-    let dots = "";
-    for (let y = 0; y < 7; y++) {
-      for (let x = 0; x < 5; x++) {
-        const on = rows[y].charAt(x) === "1";
-        dots += '<circle cx="' + (10 + x * 16) + '" cy="' + (10 + y * 16) + '" r="5.2" class="dot' + (on ? " on" : "") + '"/>';
+  function drawDotsDigit(ctx, ch, x, y, w, h, color) {
+    var glyph = DOT_GLYPHS[ch];
+    if (!glyph) return;
+    var cols = 5, rows = 7;
+    var pitch = w / cols;              /* квадратная сетка точек */
+    var matrixH = pitch * rows;
+    var ox = x;
+    var oy = y + (h - matrixH) / 2;
+    var r = pitch * 0.36;
+    var i, j;
+    for (i = 0; i < rows; i++) {
+      for (j = 0; j < cols; j++) {
+        var lit = glyph[i].charAt(j) === '1';
+        var cx = ox + (j + 0.5) * pitch;
+        var cy = oy + (i + 0.5) * pitch;
+        ctx.beginPath();
+        ctx.arc(cx, cy, lit ? r : r * 0.5, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        if (lit) {
+          ctx.shadowColor = color;
+          ctx.shadowBlur = r * 1.5;
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.shadowBlur = 0;
+          ctx.globalAlpha = 0.04;
+        }
+        ctx.fill();
       }
     }
-    return '<svg viewBox="0 0 90 122" aria-hidden="true">' + dots + "</svg>";
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
   }
 
-  function glyphSVG(ch) {
-    return settings.style === "matrix" ? matrixSVG(ch) : segSVG(ch);
+  function drawColon(ctx, x, y, w, h, color, on) {
+    var r = Math.max(2, Math.min(w * 0.34, h * 0.062));
+    var cells = [y + h * 0.31, y + h * 0.69];
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    if (on) {
+      ctx.shadowBlur = r * 2.6;
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 0.07;
+    }
+    for (var i = 0; i < cells.length; i++) {
+      ctx.beginPath();
+      ctx.arc(x + w / 2, cells[i], r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
-  function layoutKey() {
-    return settings.style + "|" + settings.seconds + "|" + settings.blink;
+  /* ═══════════════════════════════════════════════════════════════
+     5. ТЕКСТОВЫЕ ШРИФТЫ
+     ═══════════════════════════════════════════════════════════════ */
+
+  function fontString(spec, size) { return spec.replace('%d', size); }
+
+  function trackedWidth(ctx, text, spec, size, trackEm) {
+    ctx.font = fontString(spec, size);
+    var total = 0;
+    for (var i = 0; i < text.length; i++) total += ctx.measureText(text.charAt(i)).width;
+    return total + trackEm * size * Math.max(0, text.length - 1);
   }
 
-  function ensureLayout() {
-    const key = layoutKey();
-    if (key === currentKey) return;
-    currentKey = key;
-    const graphic = isGraphic();
-    const tpl = settings.seconds ? "00:00:00" : "00:00";
-    display.className = graphic ? "digits" : "tube" + (settings.style === "outline" ? " outline" : "");
-    display.style.fontFamily = graphic ? "" : styleMeta().family;
-    display.innerHTML = Array.from(tpl).map(function (ch) {
-      if (ch === ":") {
-        return graphic
-          ? '<div class="colon' + (settings.blink ? " blink" : "") + '"><i></i><i></i></div>'
-          : '<span class="colon-char' + (settings.blink ? " blink" : "") + '">:</span>';
+  function drawTracked(ctx, text, spec, size, trackEm, cx, cy, color, glow) {
+    ctx.save();
+    ctx.font = fontString(spec, size);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    var widths = [];
+    var total = 0;
+    for (var i = 0; i < text.length; i++) {
+      var w = ctx.measureText(text.charAt(i)).width;
+      widths.push(w);
+      total += w;
+    }
+    var track = trackEm * size;
+    total += track * Math.max(0, text.length - 1);
+    var px = cx - total / 2;
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    var pass;
+    for (pass = 0; pass < 2; pass++) {
+      ctx.shadowBlur = pass === 0 ? glow : glow * 0.35;
+      ctx.globalAlpha = pass === 0 ? 0.9 : 1;
+      var x = px;
+      for (var j = 0; j < text.length; j++) {
+        ctx.fillText(text.charAt(j), x, cy);
+        x += widths[j] + track;
       }
-      return '<span class="glyph"></span>';
-    }).join("");
-    glyphs = Array.from(display.querySelectorAll(".glyph"));
-    modeLabel.textContent = styleMeta().short;
-    if (!graphic) fitTube();
-  }
-
-  function paint(now) {
-    ensureLayout();
-    const timeStr = formatTime(now);
-    const chars = Array.from(timeStr).filter(function (ch) { return ch !== ":"; });
-    const graphic = isGraphic();
-    chars.forEach(function (ch, i) {
-      const el = glyphs[i];
-      if (!el || el._val === ch) return;
-      el._val = ch;
-      if (graphic) el.innerHTML = glyphSVG(ch);
-      else el.textContent = ch === " " ? "\u00A0" : ch;
-    });
-    const dateText = formatDate(now);
-    dateLine.hidden = !settings.date;
-    if (dateLine.textContent !== dateText) dateLine.textContent = dateText;
-    const suffix = settings.h24 ? "24H" : (now.getHours() >= 12 ? "PM" : "AM");
-    ampm.textContent = suffix;
-    bezel.setAttribute("aria-label", "Текущее время " + timeStr.replace(" ", ""));
-    if (started) document.title = timeStr.replace(" ", "") + " — NEON CLOCK";
-    applyVisual(now);
-  }
-
-  function applyVisual(now) {
-    const clockNow = now || new Date();
-    document.documentElement.style.setProperty("--accent", settings.color);
-    document.documentElement.style.setProperty("--b", String(effectiveBrightness(clockNow)));
-    document.documentElement.style.setProperty("--scale", String(settings.scale));
-    face.classList.toggle("mirror", settings.mirror);
-    secbar.hidden = !settings.seconds;
-    nightBadge.hidden = !(settings.night && isNightHour(clockNow));
-    document.getElementById("brightVal").textContent = Math.round(settings.brightness * 100) + "%";
-    document.getElementById("scaleVal").textContent = Math.round(settings.scale * 100) + "%";
-  }
-
-  function fitTube() {
-    if (display.classList.contains("digits")) return;
-    const parent = display.parentElement;
-    if (!parent || !parent.clientWidth) return;
-    display.style.fontSize = "100px";
-    const width = Math.max(display.scrollWidth, 1);
-    const avail = parent.clientWidth * 0.98;
-    const size = Math.max(28, Math.min(190, (100 * avail) / width));
-    display.style.fontSize = size + "px";
-  }
-
-  function applyChrome() {
-    document.body.classList.toggle("chrome-off", chromeHidden);
-    document.body.classList.toggle("panel-open", !chromeHidden && settings.panelOpen);
-    document.getElementById("panel").hidden = chromeHidden || !settings.panelOpen;
-    document.getElementById("fab").hidden = chromeHidden || settings.panelOpen;
-  }
-
-  function showChrome() {
-    chromeHidden = false;
-    document.body.classList.remove("nocursor");
-    applyChrome();
-  }
-
-  function hideChrome() {
-    chromeHidden = true;
-    settings.panelOpen = false;
-    applyChrome();
-    const hint = document.getElementById("tapHint");
-    document.body.classList.add("show-hint");
-    clearTimeout(hintTimer);
-    hintTimer = setTimeout(function () {
-      document.body.classList.remove("show-hint");
-    }, 2200);
-    armCursor();
-    save();
-  }
-
-  function armCursor() {
-    clearTimeout(cursorTimer);
-    document.body.classList.remove("nocursor");
-    if (!chromeHidden) return;
-    cursorTimer = setTimeout(function () {
-      if (chromeHidden) document.body.classList.add("nocursor");
-    }, 2200);
-  }
-
-  function save() {
-    try { localStorage.setItem("neon-clock", JSON.stringify(settings)); } catch (e) {}
-  }
-
-  function load() {
-    try {
-      const raw = localStorage.getItem("neon-clock");
-      if (!raw) return;
-      const data = JSON.parse(raw);
-      Object.keys(defaults).forEach(function (key) {
-        if (typeof data[key] === typeof defaults[key]) settings[key] = data[key];
-      });
-      if (STYLES.every(function (s) { return s.id !== settings.style; })) settings.style = "seg";
-    } catch (e) {}
-  }
-
-  function syncControls() {
-    document.getElementById("styleSelect").value = settings.style;
-    document.getElementById("opt24").checked = settings.h24;
-    document.getElementById("optSeconds").checked = settings.seconds;
-    document.getElementById("optDate").checked = settings.date;
-    document.getElementById("optBlink").checked = settings.blink;
-    document.getElementById("optPad").checked = settings.pad;
-    document.getElementById("optMirror").checked = settings.mirror;
-    document.getElementById("optNight").checked = settings.night;
-    document.getElementById("bright").value = String(Math.round(settings.brightness * 100));
-    document.getElementById("scale").value = String(Math.round(settings.scale * 100));
-    document.getElementById("customColor").value = toColorInput(settings.color);
-    document.getElementById("splashFs").checked = settings.fsAuto;
-    document.getElementById("splashWake").checked = settings.wake;
-    paintSwatches();
-    updateWakeButton();
-  }
-
-  function toColorInput(hex) {
-    if (/^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
-    return "#00f0ff";
-  }
-
-  function paintSwatches() {
-    const box = document.getElementById("swatches");
-    box.innerHTML = "";
-    COLORS.forEach(function (pair) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "swatch" + (pair[1].toLowerCase() === settings.color.toLowerCase() ? " active" : "");
-      btn.style.setProperty("--c", pair[1]);
-      btn.title = pair[0];
-      btn.setAttribute("aria-label", pair[0]);
-      btn.addEventListener("click", function () {
-        settings.color = pair[1];
-        document.getElementById("customColor").value = pair[1];
-        paintSwatches();
-        applyVisual(new Date());
-        save();
-      });
-      box.appendChild(btn);
-    });
-  }
-
-  function invalidate() {
-    currentKey = "";
-    glyphs.forEach(function (el) { el._val = ""; });
-    paint(new Date());
-    save();
-  }
-
-  async function requestWake() {
-    if (!("wakeLock" in navigator)) {
-      document.getElementById("wakeHint").hidden = false;
-      settings.wake = false;
-      updateWakeButton();
-      return false;
     }
-    try {
-      wakeLock = await navigator.wakeLock.request("screen");
-      settings.wake = true;
-      wakeLock.addEventListener("release", function () {
-        wakeLock = null;
-        updateWakeButton();
-      });
-      updateWakeButton();
-      save();
-      return true;
-    } catch (e) {
-      settings.wake = false;
-      document.getElementById("wakeHint").hidden = false;
-      updateWakeButton();
-      save();
-      return false;
+    ctx.restore();
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     6. ОТРИСОВКА ЦИФЕРБЛАТА
+     ═══════════════════════════════════════════════════════════════ */
+
+  var PITCH = 0.60;   // шаг разряда / высота
+  var DGAP = 0.06;    // зазор между разрядами / высота
+  var COLW = 0.40;    // ширина двоеточия / высота
+  var GAP = 0.06;
+  var SECS = 0.42;    // секунды / высота
+  var SECG = 0.28;
+  var DIGIT_W = PITCH - DGAP;
+
+  function burnOffset(now) {
+    if (!state.burnIn) return [0, 0];
+    var step = Math.floor(now.getMinutes() / 2);
+    return [((step % 3) - 1) * 6, ((Math.floor(step / 3) % 3) - 1) * 4];
+  }
+
+  function paint(canvas, now, preview) {
+    if (!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var W = rect.width, H = rect.height;
+    if (W < 12 || H < 12) return;
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var cw = Math.round(W * dpr), chh = Math.round(H * dpr);
+    if (canvas.width !== cw || canvas.height !== chh) {
+      canvas.width = cw;
+      canvas.height = chh;
     }
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    var t = readTime(now);
+    var style = FONTS[state.font] || FONTS.seg7;
+    if (style.kind === 'text') paintText(ctx, W, H, t, style, preview, now);
+    else paintSeg(ctx, W, H, t, style, preview, now);
   }
 
-  async function releaseWake() {
-    try { if (wakeLock) await wakeLock.release(); } catch (e) {}
-    wakeLock = null;
-    settings.wake = false;
-    updateWakeButton();
-    save();
+  var DATE_FONT = '600 %dpx "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  var DATE_TRACK = 0.18;
+
+  /* Подпись с датой под временем: возвращает размеры блока */
+  function dateBlock(ctx, W, H, now, preview) {
+    if (preview || !state.date) return null;
+    var text = formatDate(now).toUpperCase();
+    if (!state.h24) text += ' · ' + (now.getHours() < 12 ? 'AM' : 'PM');
+
+    var size = Math.max(10, Math.min(34, H * 0.042));
+    var w = trackedWidth(ctx, text, DATE_FONT, size, DATE_TRACK);
+    var maxW = W * 0.9;
+    if (w > maxW) size = Math.max(8, size * maxW / w);
+    w = trackedWidth(ctx, text, DATE_FONT, size, DATE_TRACK);
+    return { text: text, size: size, width: w, h: size * 1.25 };
   }
 
-  function updateWakeButton() {
-    const btn = document.getElementById("btnWake");
-    btn.textContent = settings.wake ? "Экран не гаснет" : "Не гасить экран";
-    btn.classList.toggle("primary", settings.wake);
-    document.getElementById("splashWake").checked = settings.wake;
+  function drawDate(ctx, block, cx, cy) {
+    drawTracked(ctx, block.text, DATE_FONT, block.size, DATE_TRACK, cx, cy,
+                'rgba(230,247,255,0.7)', block.size * 0.9);
   }
 
-  function requestFs() {
-    const el = document.documentElement;
-    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
-    if (req) {
-      Promise.resolve(req.call(el)).catch(function () {});
+  function paintSeg(ctx, W, H, t, style, preview, now) {
+    var theme = THEMES[state.color] || THEMES.ice;
+    var showSec = state.seconds;
+    var dots = style.kind === 'dots';
+    var italic = !!style.skew;
+
+    var padX = W * (italic ? 0.07 : 0.05);
+    var padY = H * (preview ? 0.12 : 0.05);
+    var footBand = preview ? 0 : Math.min(30, H * 0.06);
+    var availW = Math.max(10, W - padX * 2);
+    var availH = Math.max(10, H - padY * 2 - footBand);
+
+    var db = dateBlock(ctx, W, H, now, preview);
+    var dateGap = db ? Math.max(14, H * 0.05) : 0;
+    var timeAvailH = Math.max(10, availH - (db ? dateGap + db.h : 0));
+
+    /* точечная матрица 5x7 занимает всю высоту разряда, поэтому шаг другой */
+    var pitchU = dots ? 0.8 : PITCH;
+    var digitWU = dots ? 0.72 : DIGIT_W;
+    var rowUnits = 4 * pitchU + COLW + 2 * GAP + (showSec ? SECG + 2 * pitchU * SECS : 0);
+    var stackUnitsW = 4 * pitchU + COLW + 2 * GAP;
+    var stackUnitsH = showSec ? (1 + 0.14 + SECS) : 1;
+
+    var rowDh = Math.min(timeAvailH, availW / rowUnits);
+    var stackDh = Math.min(availW / stackUnitsW, timeAvailH / stackUnitsH);
+
+    var useRow = preview || !showSec || (availW / availH) >= 1.2;
+    var dh = useRow ? rowDh : stackDh;
+    if (!isFinite(dh) || dh <= 0) return;
+
+    var blockW = useRow ? rowUnits * dh : stackUnitsW * dh;
+    var blockH = useRow ? dh : stackUnitsH * dh;
+    var totalH = blockH + (db ? dateGap + db.h : 0);
+
+    var bo = burnOffset(now);
+    var originX = (W - blockW) / 2 + bo[0];
+    var originY = padY + (availH - totalH) / 2 + bo[1];
+    var on = now.getSeconds() % 2 === 0;
+
+    var colH = colorFor(theme, 'h');
+    var colM = colorFor(theme, 'm');
+    var colS = colorFor(theme, 's');
+    var hh = pad2(t.hh), mm = pad2(t.mm), ss = pad2(t.ss);
+
+    function putDigit(ch, slotX, y, size, color) {
+      var w = digitWU * size;
+      var x = slotX + (DGAP / 2) * size;
+      if (dots) drawDotsDigit(ctx, ch, x, y, w, size, color);
+      else drawSegDigit(ctx, ch, x, y, w, size, color, style.skew);
     }
-    setTimeout(function () { window.scrollTo(0, 1); }, 60);
-  }
 
-  function exitFs() {
-    const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
-    if (exit && (document.fullscreenElement || document.webkitFullscreenElement)) {
-      Promise.resolve(exit.call(document)).catch(function () {});
+    function drawHM(left, top) {
+      var pitch = pitchU * dh;
+      putDigit(hh.charAt(0), left, top, dh, colH);
+      putDigit(hh.charAt(1), left + pitch, top, dh, colH);
+      var cx = left + 2 * pitch + GAP * dh;
+      drawColon(ctx, cx, top, COLW * dh, dh, colH, on);
+      var mx = cx + COLW * dh + GAP * dh;
+      putDigit(mm.charAt(0), mx, top, dh, colM);
+      putDigit(mm.charAt(1), mx + pitch, top, dh, colM);
+      return { x: left, w: mx + 2 * pitch - left };
     }
-  }
 
-  function toggleFs() {
-    if (document.fullscreenElement || document.webkitFullscreenElement) exitFs();
-    else requestFs();
-  }
-
-  function bindSettings() {
-    const select = document.getElementById("styleSelect");
-    STYLES.forEach(function (s) {
-      const opt = document.createElement("option");
-      opt.value = s.id;
-      opt.textContent = s.name;
-      select.appendChild(opt);
-    });
-
-    select.addEventListener("change", function () {
-      settings.style = select.value;
-      invalidate();
-    });
-
-    document.getElementById("opt24").addEventListener("change", function (e) {
-      settings.h24 = e.target.checked;
-      invalidate();
-    });
-    document.getElementById("optSeconds").addEventListener("change", function (e) {
-      settings.seconds = e.target.checked;
-      invalidate();
-    });
-    document.getElementById("optDate").addEventListener("change", function (e) {
-      settings.date = e.target.checked;
-      paint(new Date());
-      save();
-    });
-    document.getElementById("optBlink").addEventListener("change", function (e) {
-      settings.blink = e.target.checked;
-      invalidate();
-    });
-    document.getElementById("optPad").addEventListener("change", function (e) {
-      settings.pad = e.target.checked;
-      invalidate();
-    });
-    document.getElementById("optMirror").addEventListener("change", function (e) {
-      settings.mirror = e.target.checked;
-      applyVisual(new Date());
-      save();
-    });
-    document.getElementById("optNight").addEventListener("change", function (e) {
-      settings.night = e.target.checked;
-      applyVisual(new Date());
-      save();
-    });
-    document.getElementById("bright").addEventListener("input", function (e) {
-      settings.brightness = Number(e.target.value) / 100;
-      applyVisual(new Date());
-      save();
-    });
-    document.getElementById("scale").addEventListener("input", function (e) {
-      settings.scale = Number(e.target.value) / 100;
-      applyVisual(new Date());
-      if (!isGraphic()) fitTube();
-      save();
-    });
-    document.getElementById("customColor").addEventListener("input", function (e) {
-      settings.color = e.target.value;
-      paintSwatches();
-      applyVisual(new Date());
-      save();
-    });
-  }
-
-  function start() {
-    if (started) return;
-    started = true;
-    settings.fsAuto = document.getElementById("splashFs").checked;
-    settings.wake = document.getElementById("splashWake").checked;
-    save();
-    splash.classList.add("leave");
-    setTimeout(function () { splash.hidden = true; }, 560);
-    paint(new Date());
-    fitTube();
-    if (settings.fsAuto) requestFs();
-    if (settings.wake) requestWake();
-    window.scrollTo(0, 1);
-  }
-
-  function resetSettings() {
-    const keepPanel = settings.panelOpen;
-    Object.keys(defaults).forEach(function (key) { settings[key] = defaults[key]; });
-    settings.panelOpen = keepPanel;
-    releaseWake();
-    syncControls();
-    invalidate();
-  }
-
-  function loop(nowTs) {
-    const now = new Date();
-    const stamp = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-    if (stamp !== lastStamp) {
-      lastStamp = stamp;
-      paint(now);
-    } else if (settings.night) {
-      applyVisual(now);
+    if (useRow) {
+      var hm = drawHM(originX, originY);
+      if (showSec) {
+        var sw = dh * SECS;
+        var sx = hm.x + hm.w + SECG * dh;
+        var sy = originY + (dh - sw) / 2;
+        putDigit(ss.charAt(0), sx, sy, sw, colS);
+        putDigit(ss.charAt(1), sx + pitchU * sw, sy, sw, colS);
+      }
+    } else {
+      drawHM(originX, originY);
+      if (showSec) {
+        var ssize = dh * SECS;
+        var srowW = 2 * pitchU * ssize;
+        var sx2 = (W - srowW) / 2 + bo[0];
+        var sy2 = originY + dh + 0.14 * dh;
+        putDigit(ss.charAt(0), sx2, sy2, ssize, colS);
+        putDigit(ss.charAt(1), sx2 + pitchU * ssize, sy2, ssize, colS);
+      }
     }
-    if (settings.seconds) {
-      const p = (now.getSeconds() * 1000 + now.getMilliseconds()) / 60000;
-      secfill.style.transform = "scaleX(" + p + ")";
-      secfill.style.transformOrigin = "left center";
-      secfill.style.width = "100%";
+
+    if (db) drawDate(ctx, db, W / 2 + bo[0], originY + blockH + dateGap + db.h / 2);
+  }
+
+  function paintText(ctx, W, H, t, style, preview, now) {
+    var theme = THEMES[state.color] || THEMES.ice;
+    var colH = colorFor(theme, 'h');
+    var colS = colorFor(theme, 's');
+
+    var main = pad2(t.hh) + ':' + pad2(t.mm);
+    var sec = pad2(t.ss);
+    var showSec = state.seconds;
+
+    var padX = W * 0.05, padY = H * 0.06;
+    var footBand = preview ? 0 : Math.min(30, H * 0.06);
+    var availW = Math.max(10, W - padX * 2);
+    var availH = Math.max(10, H - padY * 2 - footBand);
+
+    var db = dateBlock(ctx, W, H, now, preview);
+    var dateGap = db ? Math.max(8, H * 0.022) : 0;
+    var timeAvailH = Math.max(10, availH - (db ? dateGap + db.h : 0));
+
+    var probe = 100;
+    var kMain = trackedWidth(ctx, main, style.font, probe, style.track) / probe;
+    var kSec = showSec ? trackedWidth(ctx, sec, style.font, probe, style.track) / probe : 0;
+
+    var useRow = preview || !showSec || (availW / availH) >= 1.35;
+    var size;
+
+    if (useRow) {
+      var units = kMain + (showSec ? 0.34 * kSec + 0.22 : 0);
+      size = Math.min(timeAvailH / 0.9, availW / units);
+    } else {
+      var hUnits = 0.9 + 0.16 + 0.9 * 0.42;
+      size = Math.min(availW / kMain, timeAvailH / hUnits);
     }
+    if (!isFinite(size) || size < 4) return;
+
+    var bo = burnOffset(now);
+    var glow = Math.max(4, size * 0.22);
+    var secSize = size * (useRow ? 0.34 : 0.42);
+    var secW = kSec * secSize;
+
+    var blockH, blockW;
+    if (useRow) {
+      blockH = 0.9 * size;
+      blockW = kMain * size + (showSec ? 0.22 * size + secW : 0);
+    } else {
+      blockH = (0.9 + 0.16 + 0.9 * 0.42) * size;
+      blockW = kMain * size;
+    }
+    var totalH = blockH + (db ? dateGap + db.h : 0);
+    var top = padY + (availH - totalH) / 2 + bo[1];
+    var cx = W / 2 + bo[0];
+
+    if (useRow) {
+      var mainW = kMain * size;
+      var gapPx = showSec ? 0.22 * size : 0;
+      var left = cx - blockW / 2;
+      var midY = top + blockH / 2 + (showSec ? size * 0.02 : 0);
+
+      drawTracked(ctx, main, style.font, size, style.track, left + mainW / 2, midY, colH, glow);
+
+      if (showSec) {
+        drawTracked(ctx, sec, style.font, secSize, style.track,
+                    left + mainW + gapPx + secW / 2, midY + size * 0.2, colS, glow * 0.6);
+      }
+    } else {
+      var mainH = 0.9 * size;
+      var secH = 0.9 * secSize;
+      var gapV = 0.16 * size;
+      drawTracked(ctx, main, style.font, size, style.track, cx, top + mainH / 2, colH, glow);
+      drawTracked(ctx, sec, style.font, secSize, style.track, cx,
+                  top + mainH + gapV + secH / 2, colS, glow * 0.6);
+    }
+
+    if (db) drawDate(ctx, db, cx, top + blockH + dateGap + db.h / 2);
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     7. ПЕТЛЯ ВРЕМЕНИ И ПОДПИСИ
+     ═══════════════════════════════════════════════════════════════ */
+
+  var mainCanvas = document.getElementById('display');
+  var previewCanvas = document.getElementById('previewCanvas');
+  var sheetCanvas = document.getElementById('sheetPreview');
+  var srTime = document.getElementById('srTime');
+  var modeLabel = document.getElementById('modeLabel');
+  var fmtLabel = document.getElementById('fmtLabel');
+  var footNote = document.getElementById('wakeNote');
+
+  var version = 0;
+  var lastKey = '';
+  var sheetOpen = false;
+
+  function invalidate() { version++; lastKey = ''; }
+
+  function makeKey(now) {
+    var r = mainCanvas.getBoundingClientRect();
+    var p = previewCanvas.getBoundingClientRect();
+    var s = sheetOpen ? sheetCanvas.getBoundingClientRect() : { width: 0, height: 0 };
+    var b = burnOffset(now);
+    return [
+      now.getHours(), now.getMinutes(), now.getSeconds(), Math.floor(now.getMilliseconds() / 500),
+      state.font, state.color, state.h24, state.seconds, state.date, state.burnIn,
+      version, sheetOpen ? 1 : 0, b[0], b[1],
+      Math.round(r.width), Math.round(r.height),
+      Math.round(p.width), Math.round(p.height),
+      Math.round(s.width), Math.round(s.height)
+    ].join('|');
+  }
+
+  function updateLabels(now) {
+    modeLabel.textContent = (FONTS[state.font] || FONTS.seg7).name;
+    fmtLabel.textContent = state.h24 ? '24 Ч' : '12 Ч';
+
+    var tm = readTime(now);
+    var label = 'Время ' + pad2(tm.hh) + ':' + pad2(tm.mm);
+    if (state.seconds) label += ':' + pad2(tm.ss);
+    if (!state.h24) label += tm.pm ? ', PM' : ', AM';
+    if (state.date) label += '. ' + formatDate(now);
+    mainCanvas.setAttribute('aria-label', label);
+    srTime.textContent = label;
+  }
+
+  function tick() {
+    var now = new Date();
+    var key = makeKey(now);
+    if (key === lastKey) return;
+    lastKey = key;
+    paint(mainCanvas, now, false);
+    paint(previewCanvas, now, true);
+    if (sheetOpen) paint(sheetCanvas, now, true);
+    updateLabels(now);
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     8. ФОНОВАЯ ГРАФИКА ЗАСТАВКИ
+     ═══════════════════════════════════════════════════════════════ */
+
+  function initBackground() {
+    var canvas = document.getElementById('bgfx');
+    if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    var W = 0, H = 0, dpr = 1;
+    var stars = [];
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var last = 0;
+
+    function rebuildStars() {
+      stars = [];
+      var count = Math.round(Math.min(90, Math.max(28, (W * H) / 26000)));
+      for (var i = 0; i < count; i++) {
+        stars.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: Math.random() * 1.6 + 0.5,
+          a: Math.random() * 0.45 + 0.15,
+          v: Math.random() * 0.16 + 0.04,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = canvas.clientWidth;
+      H = canvas.clientHeight;
+      canvas.width = Math.max(1, Math.round(W * dpr));
+      canvas.height = Math.max(1, Math.round(H * dpr));
+      rebuildStars();
+    }
+
+    function accent() {
+      return (THEMES[state.color] || THEMES.ice).main;
+    }
+
+    function draw(time) {
+      var sec = time * 0.001;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      var col = accent();
+      var horizon = H * 0.78;
+
+      /* Перспективная сетка «неонового пола» */
+      var vpX = W * 0.5;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = rgba(col, 0.07);
+      for (var i = -8; i <= 8; i++) {
+        ctx.beginPath();
+        ctx.moveTo(vpX, horizon);
+        ctx.lineTo(vpX + i * (W / 7), H);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = rgba(col, 0.1);
+      var flow = (sec * 0.05) % 0.1;
+      for (var k = 0; k < 12; k++) {
+        var p = k / 12 + flow;
+        if (p > 1) continue;
+        var y = horizon + Math.pow(p, 2.6) * (H - horizon);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+      /* Звёзды */
+      for (var s = 0; s < stars.length; s++) {
+        var st = stars[s];
+        if (!reduced) {
+          st.y -= st.v;
+          if (st.y < -4) { st.y = H + 4; st.x = Math.random() * W; }
+        }
+        var tw = 0.65 + 0.35 * Math.sin(sec * 1.4 + st.phase);
+        ctx.globalAlpha = st.a * tw;
+        ctx.fillStyle = s % 7 === 0 ? rgba('#ff00d4', 1) : 'rgba(190, 235, 255, 1)';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      /* Свечение горизонта */
+      var grad = ctx.createLinearGradient(0, horizon - H * 0.18, 0, horizon + H * 0.1);
+      grad.addColorStop(0, rgba(col, 0));
+      grad.addColorStop(0.65, rgba(col, 0.06));
+      grad.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, horizon - H * 0.18, W, H * 0.28);
+    }
+
+    function loop(ts) {
+      requestAnimationFrame(loop);
+      if (document.hidden) return;
+      if (!reduced && ts - last < 33) return;
+      last = ts;
+      draw(ts);
+    }
+
+    resize();
+    window.addEventListener('resize', resize);
+    draw(0);
     requestAnimationFrame(loop);
   }
 
-  function renderPreview() {
-    const host = document.getElementById("splashClock");
-    host.innerHTML = Array.from("12:00").map(function (ch) {
-      if (ch === ":") return '<div class="colon blink"><i></i><i></i></div>';
-      return '<span class="glyph">' + segSVG(ch) + "</span>";
-    }).join("");
+  /* ═══════════════════════════════════════════════════════════════
+     9. ИНТЕРФЕЙС: заставка, часы, настройки
+     ═══════════════════════════════════════════════════════════════ */
+
+  var splash = document.getElementById('splash');
+  var clockView = document.getElementById('clockView');
+  var dock = document.getElementById('dock');
+  var sheet = document.getElementById('sheet');
+  var backdrop = document.getElementById('sheetBackdrop');
+
+  var clockOn = false;
+  var idleTimer = 0;
+
+  function showUi() {
+    document.body.classList.remove('is-idle');
+    if (idleTimer) clearTimeout(idleTimer);
+    if (clockOn && !sheetOpen) {
+      idleTimer = setTimeout(function () {
+        document.body.classList.add('is-idle');
+      }, 4000);
+    }
   }
 
-  let lastTap = 0;
-  bezel.addEventListener("pointerup", function (e) {
-    if (!started) return;
-    if (e.target.closest("button, a, input, select")) return;
-    if (chromeHidden) {
-      showChrome();
-      return;
+  function startClock() {
+    clockOn = true;
+    document.body.classList.add('is-clock');
+    splash.classList.add('is-out');
+    setTimeout(function () { splash.hidden = true; }, 560);
+    clockView.classList.add('is-on');
+    clockView.setAttribute('aria-hidden', 'false');
+    dock.hidden = false;
+    invalidate();
+    tick();
+    showUi();
+    requestWakeLock();
+    if (window.matchMedia('(pointer: coarse)').matches) {
+      toggleFullscreen();
     }
-    const t = Date.now();
-    if (t - lastTap < 320) hideChrome();
-    lastTap = t;
+  }
+
+  function toIntro() {
+    closeSheet();
+    clockOn = false;
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = 0; }
+    document.body.classList.remove('is-clock', 'is-idle');
+    splash.hidden = false;
+    /* перезапуск анимации появления */
+    void splash.offsetWidth;
+    splash.classList.remove('is-out');
+    clockView.classList.remove('is-on');
+    clockView.setAttribute('aria-hidden', 'true');
+    dock.hidden = true;
+    invalidate();
+    tick();
+  }
+
+  function openSheet() {
+    sheetOpen = true;
+    sheet.classList.add('is-open');
+    sheet.setAttribute('aria-hidden', 'false');
+    backdrop.classList.add('is-open');
+    document.body.classList.remove('is-idle');
+    if (idleTimer) clearTimeout(idleTimer);
+    syncSettingsUI();
+    invalidate();
+    tick();
+  }
+
+  function closeSheet() {
+    if (!sheetOpen) return;
+    sheetOpen = false;
+    sheet.classList.remove('is-open');
+    sheet.setAttribute('aria-hidden', 'true');
+    backdrop.classList.remove('is-open');
+    showUi();
+    invalidate();
+  }
+
+  function toggleSheet() {
+    if (sheetOpen) closeSheet();
+    else openSheet();
+  }
+
+  /* Полный экран */
+  function toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        var p = document.documentElement.requestFullscreen();
+        if (p && p.catch) p.catch(function () {});
+      } else {
+        var q = document.exitFullscreen();
+        if (q && q.catch) q.catch(function () {});
+      }
+    } catch (e) { /* браузер может запретить — не критично */ }
+  }
+
+  /* Wake Lock — не даём экрану гаснуть */
+  var wakeLock = null;
+
+  function requestWakeLock() {
+    try {
+      if (!navigator.wakeLock || wakeLock) return;
+      navigator.wakeLock.request('screen').then(function (lock) {
+        wakeLock = lock;
+        lock.addEventListener('release', function () { wakeLock = null; });
+        if (footNote) footNote.textContent = 'Экран не гаснет — блокировка экрана включена';
+      }).catch(function () {
+        if (footNote) footNote.textContent = 'Браузер не разрешил блокировку экрана';
+      });
+    } catch (e) { /* нет поддержки */ }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     10. ПАНЕЛЬ НАСТРОЕК: построение и синхронизация
+     ═══════════════════════════════════════════════════════════════ */
+
+  var fontChips = document.getElementById('fontChips');
+  var colorSwatches = document.getElementById('colorSwatches');
+  var formatCtrl = document.getElementById('formatCtrl');
+  var swSeconds = document.getElementById('swSeconds');
+  var swDate = document.getElementById('swDate');
+  var swBurn = document.getElementById('swBurn');
+
+  function buildSettings() {
+    var key, f, b;
+
+    for (key in FONTS) {
+      b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.setAttribute('data-font', key);
+      f = FONTS[key];
+      b.textContent = f.name;
+      b.setAttribute('aria-label', 'Шрифт ' + f.name);
+      fontChips.appendChild(b);
+    }
+
+    for (key in THEMES) {
+      b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch';
+      b.setAttribute('data-color', key);
+      b.setAttribute('aria-label', 'Цвет ' + THEMES[key].name);
+      b.title = THEMES[key].name;
+      if (THEMES[key].parts) {
+        b.style.background = 'conic-gradient(#00f0ff, #ff00d4, #a855ff, #00f0ff)';
+        b.style.color = '#a855ff';
+      } else {
+        b.style.background = THEMES[key].main;
+        b.style.color = THEMES[key].main;
+      }
+      colorSwatches.appendChild(b);
+    }
+
+    fontChips.addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-font]');
+      if (!chip) return;
+      state.font = chip.getAttribute('data-font');
+      persist();
+      syncSettingsUI();
+      invalidate();
+    });
+
+    colorSwatches.addEventListener('click', function (e) {
+      var sw = e.target.closest('[data-color]');
+      if (!sw) return;
+      state.color = sw.getAttribute('data-color');
+      persist();
+      applyThemeVars();
+      syncSettingsUI();
+      invalidate();
+    });
+
+    formatCtrl.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-h24]');
+      if (!btn) return;
+      state.h24 = btn.getAttribute('data-h24') === '1';
+      persist();
+      syncSettingsUI();
+      invalidate();
+    });
+
+    swSeconds.addEventListener('click', function () {
+      state.seconds = !state.seconds;
+      persist();
+      syncSettingsUI();
+      invalidate();
+    });
+    swDate.addEventListener('click', function () {
+      state.date = !state.date;
+      persist();
+      syncSettingsUI();
+      invalidate();
+    });
+    swBurn.addEventListener('click', function () {
+      state.burnIn = !state.burnIn;
+      persist();
+      syncSettingsUI();
+      invalidate();
+    });
+  }
+
+  function syncSettingsUI() {
+    var chips = fontChips.querySelectorAll('[data-font]');
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].classList.toggle('is-active', chips[i].getAttribute('data-font') === state.font);
+    }
+    var sws = colorSwatches.querySelectorAll('[data-color]');
+    for (var j = 0; j < sws.length; j++) {
+      sws[j].classList.toggle('is-active', sws[j].getAttribute('data-color') === state.color);
+    }
+    var fb = formatCtrl.querySelectorAll('button[data-h24]');
+    for (var k = 0; k < fb.length; k++) {
+      fb[k].classList.toggle('is-active', (fb[k].getAttribute('data-h24') === '1') === state.h24);
+    }
+    swSeconds.setAttribute('aria-pressed', String(state.seconds));
+    swDate.setAttribute('aria-pressed', String(state.date));
+    swBurn.setAttribute('aria-pressed', String(state.burnIn));
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     11. СОБЫТИЯ
+     ═══════════════════════════════════════════════════════════════ */
+
+  document.getElementById('startBtn').addEventListener('click', startClock);
+  document.getElementById('splashSettingsBtn').addEventListener('click', openSheet);
+  document.getElementById('btnSettings').addEventListener('click', openSheet);
+  document.getElementById('btnFull').addEventListener('click', toggleFullscreen);
+  document.getElementById('btnIntro').addEventListener('click', toIntro);
+  document.getElementById('btnFs2').addEventListener('click', toggleFullscreen);
+  document.getElementById('sheetClose').addEventListener('click', closeSheet);
+  backdrop.addEventListener('click', closeSheet);
+
+  document.addEventListener('fullscreenchange', function () { invalidate(); });
+
+  window.addEventListener('resize', function () { lastKey = ''; });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && clockOn) requestWakeLock();
   });
 
-  document.getElementById("startBtn").addEventListener("click", start);
-  document.getElementById("btnFs").addEventListener("click", toggleFs);
-  document.getElementById("btnFsTop").addEventListener("click", toggleFs);
-  document.getElementById("btnWake").addEventListener("click", function () {
-    if (settings.wake) releaseWake();
-    else requestWake();
-  });
-  document.getElementById("btnHide").addEventListener("click", hideChrome);
-  document.getElementById("btnHideTop").addEventListener("click", hideChrome);
-  document.getElementById("btnReset").addEventListener("click", resetSettings);
-  document.getElementById("fab").addEventListener("click", function () {
-    settings.panelOpen = true;
-    showChrome();
-    save();
-  });
-
-  document.addEventListener("keydown", function (e) {
-    if (e.target.closest("input, select, textarea")) return;
-    if (!started && (e.key === "Enter" || e.key === " ")) {
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (sheetOpen) { closeSheet(); return; }
+      if (clockOn) { toIntro(); return; }
+    }
+    var k = e.key.toLowerCase();
+    if (k === 's') {
+      if (clockOn || sheetOpen) { toggleSheet(); e.preventDefault(); }
+    } else if (k === 'f') {
+      toggleFullscreen();
       e.preventDefault();
-      start();
-      return;
     }
-    const key = e.key.toLowerCase();
-    if (key === "f" || key === "а") toggleFs();
-    if (key === "h" || key === "р") {
-      if (chromeHidden) showChrome();
-      else hideChrome();
-    }
-    if (e.key === "Escape" && chromeHidden) showChrome();
   });
 
-  document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible" && settings.wake) requestWake();
+  ['pointermove', 'pointerdown', 'touchstart'].forEach(function (ev) {
+    document.addEventListener(ev, showUi, { passive: true });
   });
 
-  window.addEventListener("resize", function () {
-    fitTube();
-    window.scrollTo(0, 1);
-  });
-  window.addEventListener("mousemove", armCursor);
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(function () { fitTube(); });
-  }
+  /* ═══════════════════════════════════════════════════════════════
+     12. СТАРТ
+     ═══════════════════════════════════════════════════════════════ */
 
-  if (!("wakeLock" in navigator)) document.getElementById("wakeHint").hidden = false;
+  applyThemeVars();
+  buildSettings();
+  syncSettingsUI();
+  initBackground();
+  updateLabels(new Date());
 
-  load();
-  bindSettings();
-  syncControls();
-  applyChrome();
-  renderPreview();
-  paint(new Date());
-  requestAnimationFrame(loop);
+  /* Панель не должна перехватывать клики до запуска */
+  sheet.addEventListener('transitionend', function () { showUi(); });
+
+  tick();
+  setInterval(tick, 200);
+  window.addEventListener('load', function () { lastKey = ''; tick(); });
+
 })();
 </script>
 </body>
 </html>
-<!--
-games.js
-{
-  id:          'clock',
-  title:       'NEON CLOCK',
-  description: 'Настольные неоновые часы с семисегментным LED, выбором шрифтов и цветов.',
-  url:         'clock.html',
-  icon:        '⏰',
-  color:       '#00f0ff',
-  tags:        ['часы', 'утилита'],
-  preview:     { type: 'video', src: 'previews/clock.mp4' }
-}
--->
