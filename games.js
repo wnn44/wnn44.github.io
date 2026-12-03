@@ -185,4 +185,14 @@ window.GAMES = [
 	  tags:        ['логика', 'стратегия', 'настольная', 'пять-в-ряд', 'рэндзю', 'ии'],
 	  preview:     { type: 'image', src: 'previews/renju.jpg' }
   },
+  {
+	  id:          'neon-aqua-tetris',
+	  title:       'NEON AQUA TETRIS',
+	  description: 'Неоновый кибер-тетрис с прозрачными водными фигурами, живыми рыбками, пузырьками и гидро-залпами.',
+	  url:         'neon-aqua-tetris.html',
+	  icon:        '🐠',
+	  color:       '#00f0ff',
+	  tags:        ['головоломка', 'аркада', 'тетрис'],
+	  preview:     { type: 'video', src: 'previews/neon-aqua-tetris.mp4' }
+  },
 ];
