@@ -213,6 +213,6 @@ window.GAMES = [
 	  icon:        '⏰',
 	  color:       '#00f0ff',
 	  tags:        ['часы', 'утилита'],
-	  preview:     { type: 'video', src: 'previews/clock.mp4' }
+	  preview:     { type: 'image', src: 'previews/clock.jpg' }
   },
 ];
